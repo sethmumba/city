@@ -96,7 +96,6 @@ export function createRoads() {
           }
         }
       } else {
-      } else {
         addPlane(g, roadMat, roadWidth, zl, cx, zm, roadY);
         dashes(g, cx, z0, cx, z1, false);
         // Zebra crossings at each end, just before the intersection.
