@@ -61,5 +61,14 @@ export const COLOUR = {
   railing: 0x6e6e6e,
   centreLine: 0xffffff,
   zebra: 0xffffff,
-  fog: 0x8aa878,
+  fog: 0xcfe3f5,
+  sky: 0xcfe3f5,
+  skyGround: 0x8a8170,
+};
+
+export const LIGHTS = {
+  sunIntensity: 5,
+  hemisphereIntensity: 2.5,
+  skyColour: 0xcfe3f5,
+  groundColour: 0x8a8170,
 };

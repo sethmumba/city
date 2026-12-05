@@ -1,8 +1,8 @@
 import * as THREE from 'three';
+import { LIGHTS } from './config.js';
 
 export function createLights() {
-  const ambient = new THREE.AmbientLight(0xffffff, 0.4);
-  const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+  const sun = new THREE.DirectionalLight(0xffffff, LIGHTS.sunIntensity); // 5
   sun.position.set(100, 150, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.width = 2048;
@@ -13,5 +13,12 @@ export function createLights() {
   sun.shadow.camera.right = 250;
   sun.shadow.camera.top = 250;
   sun.shadow.camera.bottom = -250;
-  return { ambient, sun };
+
+  const hemi = new THREE.HemisphereLight(
+    LIGHTS.skyColour,   // 0xcfe3f5 sky
+    LIGHTS.groundColour, // 0x8a8170 ground
+    LIGHTS.hemisphereIntensity // 2.5
+  );
+
+  return { sun, hemi };
 }

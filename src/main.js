@@ -4,6 +4,7 @@ import { createLights } from './lights.js';
 import { createSky } from './sky.js';
 import { createGround } from './city/ground.js';
 import { createRoads } from './city/roads.js';
+import { COLOUR } from './config.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -19,8 +20,8 @@ const { sky, uniforms, sunPosition } = createSky(scene);
 
 const controls = createControls(camera, renderer.domElement);
 
-const { ambient, sun } = createLights();
-scene.add(ambient, sun);
+const { sun, hemi } = createLights();
+scene.add(sun, hemi);
 
 const ground = createGround();
 scene.add(ground);
@@ -28,8 +29,8 @@ scene.add(ground);
 const roads = createRoads();
 scene.add(roads);
 
-// Fog matching ground colour, far enough to hide the plain edge.
-scene.fog = new THREE.Fog(0x8aa878, 900, 1800);
+// Fog colour matches the sky at the horizon (pale blue-grey), start 900 end 1800.
+scene.fog = new THREE.Fog(COLOUR.fog, 900, 1800);
 
 document.body.appendChild(renderer.domElement);
 
