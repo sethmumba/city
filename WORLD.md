@@ -42,6 +42,11 @@ engine, pathfinding libraries, intro screen, camera animation or auto-rotate.
   y = 0.17. No two surfaces may overlap at the same height, including
   at intersections and bridge decks.
 - Flat layers must not z-fight: separate heights by at least 0.02.
+- Zebra crossings sit 8.5–11.5 from each intersection centre: stripes
+  run parallel to traffic, 0.5 wide x 3 long, repeated every 1 unit.
+- Stop lines are 0.4 thick at 12.5 from each intersection centre,
+  covering only the approaching lane (traffic drives on the left).
+- Centre dashes end at least 14 from every intersection centre.
 - Row j3 is the river. East-west roads run along both banks.
   All 7 north-south roads cross it on bridges with railings and piers.
 - The river runs the full width of the plain (-1500..+1500 in x), with a

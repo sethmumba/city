@@ -35,9 +35,47 @@ const sidewalkY = CITY.sidewalkY; // 0.17
 const halfRoad = 8;
 const halfSide = 1.5;
 const sideOff = halfRoad - halfSide; // 6.5
-const stopDist = 3;             // stop line distance into the segment from the edge
+const laneW = 5;
+const dashFrom = 14;            // dashes start at least 14 from intersection centre
+const stopFrom = 12.5;          // stop line distance from intersection centre
+const stopThick = 0.4;          // stop line thickness
+const zebraInner = 8.5;         // zebra band start distance from centre
+const zebraOuter = 11.5;        // zebra band end distance from centre
 
-// Dashes along the centre of a road segment, stopping before intersections.
+// Zebra crossing: stripes run parallel to traffic, 0.5 wide x 3 long,
+// repeated every 1 unit across the 10-wide carriageway.
+// bandStart/bandEnd: distances along traffic direction from the intersection centre.
+// alongX: road runs along X (E-W). laneAt: fixed coordinate of the approaching lane.
+function zebra(group, bandStart, bandEnd, laneAt, alongX) {
+  const stripeW = 0.5;
+  let ac = -5 + stripeW / 2; // -4.75 .. 4.75 across the carriageway
+  while (ac < 5) {
+    if (alongX) {
+      // E-W road: stripe long along x (band), wide across z
+      addPlane(group, zebraMat, bandEnd - bandStart, stripeW,
+        (bandStart + bandEnd) / 2, laneAt + ac, markY);
+    } else {
+      // N-S road: stripe long along z (band), wide across x
+      addPlane(group, zebraMat, stripeW, bandEnd - bandStart,
+        laneAt + ac, (bandStart + bandEnd) / 2, markY);
+    }
+    ac += 1;
+  }
+}
+
+// Stop line: stopThick thick, covering only the approaching lane (width 5).
+function stopLine(group, laneMin, laneMax, fromCentre, alongX) {
+  if (alongX) {
+    // E-W road: line across the lane (z wide), thin in x
+    addPlane(group, lineMat, stopThick, laneMax - laneMin,
+      fromCentre, (laneMin + laneMax) / 2, markY);
+  } else {
+    // N-S road: line across the lane (x wide), thin in z
+    addPlane(group, lineMat, laneMax - laneMin, stopThick,
+      (laneMin + laneMax) / 2, fromCentre, markY);
+  }
+}
+
 function dashes(group, x0, z0, x1, z1, alongX, y) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const dash = 2, gap = 4;
@@ -50,35 +88,6 @@ function dashes(group, x0, z0, x1, z1, alongX, y) {
     if (alongX) addPlane(group, lineMat, seg, 1, x, z, y);
     else addPlane(group, lineMat, 1, seg, x, z, y);
     d += dash + gap;
-  }
-}
-
-// Solid stop line across the whole road, just inside a segment end.
-function stopLine(group, x, z, alongX) {
-  if (alongX) addPlane(group, lineMat, 1.4, 16, x, z, markY);
-  else addPlane(group, lineMat, 16, 1.4, x, z, markY);
-}
-
-// Zebra crossing: stripes across the road in a narrow band at the edge.
-function zebra(group, xEdge, zEdge, alongX) {
-  const halfBand = 2;
-  const stripe = 1, gap = 2;
-  if (alongX) {
-    // E-W road: stripes run along z (d), spaced along x
-    let xx = xEdge - halfBand;
-    while (xx < xEdge + halfBand) {
-      const seg = Math.min(stripe, xEdge + halfBand - xx);
-      addPlane(group, zebraMat, seg, 16, xx, zEdge, markY);
-      xx += stripe + gap;
-    }
-  } else {
-    // N-S road: stripes run along x (w), spaced along z
-    let zz = zEdge - halfBand;
-    while (zz < zEdge + halfBand) {
-      const seg = Math.min(stripe, zEdge + halfBand - zz);
-      addPlane(group, zebraMat, 16, seg, xEdge, zz, markY);
-      zz += stripe + gap;
-    }
   }
 }
 
@@ -95,38 +104,34 @@ export function createRoads() {
   // ---- N-S road segments between intersections ----
   for (const cx of centres) {
     for (let i = 0; i < centres.length - 1; i++) {
-      const z0 = centres[i] + halfRoad;   // just after south intersection
-      const z1 = centres[i + 1] - halfRoad; // just before north intersection
+      const A = centres[i];      // intersection to the north
+      const B = centres[i + 1];  // intersection to the south (B > A)
+      const z0 = A + halfRoad;   // north end of segment
+      const z1 = B - halfRoad;   // south end of segment
       const zm = (z0 + z1) / 2;
-      const zl = z1 - z0;
       const river = z0 >= 8 && z1 <= 88;
 
+      addPlane(g, roadMat, 16, z1 - z0, cx, zm, roadY);
+      addPlane(g, sidewalkMat, 3, z1 - z0, cx - sideOff, zm, sidewalkY);
+      addPlane(g, sidewalkMat, 3, z1 - z0, cx + sideOff, zm, sidewalkY);
+      dashes(g, cx, A + dashFrom, cx, B - dashFrom, false, markY);
+
       if (river) {
-        // Bridge deck: road + sidewalks, each at its own height
-        addPlane(g, roadMat, 16, zl, cx, zm, roadY);
-        addPlane(g, sidewalkMat, 3, zl, cx - sideOff, zm, sidewalkY);
-        addPlane(g, sidewalkMat, 3, zl, cx + sideOff, zm, sidewalkY);
-        dashes(g, cx, z0, cx, z1, false, markY);
         for (const sx of [-1, 1]) {
-          addBox(g, railingMat, 0.3, 1, zl, cx + sx * sideOff, roadY + 0.5, zm);
+          addBox(g, railingMat, 0.3, 1, z1 - z0, cx + sx * sideOff, roadY + 0.5, zm);
         }
         for (let pz = 16; pz < 80; pz += 16) {
           for (const sx of [-1, 1]) {
-            addBox(g, pierMat, 2, 6.02, 4, cx + sx * 2, -2.99, pz);
+            addBox(g, pierMat, 2, 6, 4, cx + sx * 2, -3, pz);
           }
         }
       } else {
-        addPlane(g, roadMat, 16, zl, cx, zm, roadY);
-        dashes(g, cx, z0, cx, z1, false, markY);
-        // Stop lines stopDist into the segment from each intersection edge
-        stopLine(g, cx, z0 + stopDist, false);
-        stopLine(g, cx, z1 - stopDist, false);
-        // Zebra crossings at the intersection edges
-        zebra(g, cx, z0, false);
-        zebra(g, cx, z1, false);
-        // Sidewalks along both sides
-        addPlane(g, sidewalkMat, 3, zl, cx - sideOff, zm, sidewalkY);
-        addPlane(g, sidewalkMat, 3, zl, cx + sideOff, zm, sidewalkY);
+        // North approach to A: heading north (-z), left lane = west = cx-5..cx
+        stopLine(g, cx - laneW, cx, A + stopFrom, false);
+        zebra(g, A + zebraInner, A + zebraOuter, cx - laneW, false);
+        // South approach to B: heading south (+z), left lane = east = cx..cx+5
+        stopLine(g, cx, cx + laneW, B - stopFrom, false);
+        zebra(g, B - zebraOuter, B - zebraInner, cx, false);
       }
     }
   }
@@ -134,18 +139,24 @@ export function createRoads() {
   // ---- E-W road segments between intersections ----
   for (const cz of centres) {
     for (let i = 0; i < centres.length - 1; i++) {
-      const x0 = centres[i] + halfRoad;
-      const x1 = centres[i + 1] - halfRoad;
+      const A = centres[i];      // intersection to the west
+      const B = centres[i + 1];  // intersection to the east (B > A)
+      const x0 = A + halfRoad;   // west end of segment
+      const x1 = B - halfRoad;   // east end of segment
       const xm = (x0 + x1) / 2;
-      const xl = x1 - x0;
-      addPlane(g, roadMat, xl, 16, xm, cz, roadY);
-      dashes(g, x0, cz, x1, cz, true, markY);
-      stopLine(g, x0 + stopDist, cz, true);
-      stopLine(g, x1 - stopDist, cz, true);
-      zebra(g, x0, cz, true);
-      zebra(g, x1, cz, true);
-      addPlane(g, sidewalkMat, xl, 3, xm, cz - sideOff, sidewalkY);
-      addPlane(g, sidewalkMat, xl, 3, xm, cz + sideOff, sidewalkY);
+      const river = false; // E-W roads at river row are not drivable segments
+
+      addPlane(g, roadMat, x1 - x0, 16, xm, cz, roadY);
+      addPlane(g, sidewalkMat, x1 - x0, 3, xm, cz - sideOff, sidewalkY);
+      addPlane(g, sidewalkMat, x1 - x0, 3, xm, cz + sideOff, sidewalkY);
+      dashes(g, A + dashFrom, cz, B - dashFrom, cz, true, markY);
+
+      // West approach to A: heading west (-x), left lane = south = cz..cz+5
+      stopLine(g, A + stopFrom, cz, cz + laneW, true);
+      zebra(g, A + zebraInner, A + zebraOuter, cz, true);
+      // East approach to B: heading east (+x), left lane = north = cz-5..cz
+      stopLine(g, B - stopFrom, cz - laneW, cz, true);
+      zebra(g, B - zebraOuter, B - zebraInner, cz - laneW, true);
     }
   }
 
