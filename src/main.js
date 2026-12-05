@@ -17,8 +17,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.5;
 
-// Sky (sun position driven by the sim hour, step 1c).
-const skyState = createSky(scene);
+// Sky (gradient dome driven by the sim hour, step 1c).
+const skyState = createSky(scene, camera);
 
 const controls = createControls(camera, renderer.domElement);
 

@@ -113,7 +113,7 @@ Rendering and audio only read it.
 - Rain, snow and fog slow cars. Rain, storm and night reduce people.
 
 ## Visual response to state
-- Day/night: Sky addon, sunrise 06:00, sunset 18:00. Sun and moon use
+- Day/night: gradient sky dome (sphere following the camera), sunrise 06:00, sunset 18:00. Sun and moon use
   DirectionalLight and fade smoothly. Stars at night. Night is dark blue,
   never black.
 - Only ONE light casts shadows at a time (sun by day, moon by night).

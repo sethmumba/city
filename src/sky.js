@@ -1,61 +1,31 @@
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { lightingAt, sunPhi, lerpColor, createRandom, SEED } from './config.js';
+import { lightingAt, createRandom, SEED } from './config.js';
 
-// Gradient vertex shader: sky top colour at zenith, horizon colour at the
-// horizon plane, no brown or black band at night.
-const gradientVertex = /* glsl */`
-  varying vec3 vNormal;
-  void main() {
-    vNormal = normal;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
+const TOP = new THREE.Color();
+const HORIZON = new THREE.Color();
+const COLOR = new THREE.Color();
 
-const gradientFragment = /* glsl */`
-  uniform vec3 topColor;
-  uniform vec3 horizonColor;
-  varying vec3 vNormal;
-  void main() {
-    float t = clamp(vNormal.y * 1.5, 0.0, 1.0);
-    gl_FragColor = vec4(mix(horizonColor, topColor, t), 1.0);
-  }
-`;
+// Gradient sky dome: large sphere following the camera. Horizon colour at
+// and below the horizon, blending to sky top colour overhead.
+export function createSky(scene, camera) {
+  const geometry = new THREE.SphereGeometry(3000, 64, 32);
+  const position = geometry.attributes.position;
+  const colors = new Float32Array(position.count * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-export function createSky(scene) {
-  // ---- Sky addon (daytime) ----
-  const sky = new Sky();
-  sky.scale.setScalar(450000);
-  scene.add(sky);
-  sky.material.transparent = true;
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    side: THREE.BackSide,
+    fog: false,
+    toneMapped: false,
+    depthWrite: false,
+  });
+  const dome = new THREE.Mesh(geometry, material);
+  dome.renderOrder = -1;
+  dome.frustumCulled = false;
+  scene.add(dome);
 
-  const uniforms = sky.material.uniforms;
-  uniforms['turbidity'].value = 2;
-  uniforms['rayleigh'].value = 1;
-  uniforms['mieCoefficient'].value = 0.005;
-  uniforms['mieDirectionalG'].value = 0.8;
-
-  const sunPosition = new THREE.Vector3();
-
-  // ---- Night gradient background ----
-  const gradient = new THREE.Mesh(
-    new THREE.BoxGeometry(2000, 2000, 2000),
-    new THREE.ShaderMaterial({
-      uniforms: {
-        topColor: { value: new THREE.Color(0x0b1630) },
-        horizonColor: { value: new THREE.Color(0x223258) },
-      },
-      vertexShader: gradientVertex,
-      fragmentShader: gradientFragment,
-      side: THREE.BackSide,
-      depthWrite: false,
-      transparent: true,
-    })
-  );
-  gradient.scale.setScalar(450000);
-  scene.add(gradient);
-
-  // ---- Starfield (fixed, seeded) ----
+  // Stars: white, fog off, depthWrite off.
   const starCount = 600;
   const starGeo = new THREE.BufferGeometry();
   const starPos = new Float32Array(starCount * 3);
@@ -66,42 +36,70 @@ export function createSky(scene) {
     starPos[i + 2] = (r() - 0.5) * 2000;
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.8, transparent: true, opacity: 0 });
+  const starMat = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 0.8,
+    fog: false,
+    depthWrite: false,
+    transparent: true,
+    opacity: 0,
+  });
   const stars = new THREE.Points(starGeo, starMat);
   stars.name = 'stars';
+  stars.frustumCulled = false;
   scene.add(stars);
 
-  return { sky, uniforms, sunPosition, gradient, stars };
+  return { dome, stars, geometry, camera };
 }
 
-// Update sky sun position, cross-fade Sky vs night gradient, stars and fog by
-// hour. Fog colour = horizon colour at every hour.
+// Update dome vertex colours, stars and fog by hour.
+// Fog colour = horizon colour at every hour.
 export function updateSky(state, hour, scene) {
   const l = lightingAt(hour);
 
-  // Sun position (Sky addon direction). At hour 12 this is phi=0.35 overhead.
-  const phi = sunPhi(hour);
-  state.sunPosition.setFromSphericalCoords(450000, phi, 0);
-  uniformsSun(state.sunPosition, state.uniforms);
+  // Gradient dome: horizon at/below horizon, blending to sky top overhead.
+  TOP.setHex(l.skyTop);
+  HORIZON.setHex(l.horizon);
+  const position = state.geometry.attributes.position;
+  const colors = state.geometry.attributes.color;
+  const radius = 3000;
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    const h = y / radius;
+    if (h <= 0) {
+      COLOR.copy(HORIZON);
+    } else {
+      COLOR.copy(HORIZON).lerp(TOP, h);
+    }
+    COLOR.toArray(colors.array, i * 3);
+  }
+  colors.needsUpdate = true;
 
-  // Cross-fade Sky addon vs night gradient without a jump.
-  const vis = Math.max(0, Math.min(1, l.skyVisibility));
-  state.sky.material.opacity = vis;
-  state.gradient.material.opacity = 1 - vis;
+  // Follow the camera.
+  state.dome.position.copy(state.camera.position);
 
-  // Gradient colours follow the keyframes.
-  state.gradient.material.uniforms['topColor'].value.setHex(l.skyTop);
-  state.gradient.material.uniforms['horizonColor'].value.setHex(l.horizon);
-
-  // Stars: bright at night, gone by day.
-  state.stars.material.opacity = 1 - vis;
+  // Stars: opacity 1 at night, fading to 0 by 06:00; visible = false from
+  // 06:00 to 18:00; back by 19:00.
+  const h = ((hour % 24) + 24) % 24;
+  let visible, opacity;
+  if (h >= 6 && h < 18) {
+    visible = false;
+    opacity = 0;
+  } else if (h >= 18 && h < 19) {
+    visible = true;
+    opacity = h - 18; // 0 -> 1
+  } else if (h >= 5 && h < 6) {
+    visible = true;
+    opacity = 6 - h; // 1 -> 0
+  } else {
+    visible = true;
+    opacity = 1;
+  }
+  state.stars.visible = visible;
+  state.stars.material.opacity = opacity;
 
   // Fog colour = horizon colour at every hour.
   scene.fog.color.setHex(l.horizon);
 
   return l;
-}
-
-function uniformsSun(vec, uniforms) {
-  uniforms['sunPosition'].value.copy(vec);
 }

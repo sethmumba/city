@@ -75,9 +75,8 @@ export const LIGHTS = {
 
 // ---- Time of day keyframes (step 1c) ----
 // Each keyframe (hour 0-24) defines sky top colour, horizon colour,
-// hemisphere intensity/colours, sun/moon intensity and the Sky addon
-// visibility (1 = Sky addon, 0 = night gradient). Values blend smoothly
-// between keyframes; hour 12 matches step 1b exactly.
+// hemisphere intensity/colours, sun/moon intensity. Values blend smoothly
+// between keyframes; hour 12 uses top #c5d6e2 and horizon #e5e8ea.
 export const TIME = {
   hour: 12,
 };
@@ -104,7 +103,7 @@ const MORNING_VALUES = {
   skyVisibility: 1,
 };
 const NOON_VALUES = {
-  skyTop: 0xcfe3f5, horizon: 0xe5e8ea,
+  skyTop: 0xc5d6e2, horizon: 0xe5e8ea,
   hemi: 1.875, hemiSky: 0xcfe3f5, hemiGround: 0x8a8170,
   sun: 3.75, sunColour: 0xffffff,
   moon: 0, moonColour: 0xffffff,
