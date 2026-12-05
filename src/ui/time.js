@@ -1,7 +1,7 @@
 import { TIME } from '../config.js';
 
 // Time-of-day panel (step 1c). main.js only creates it and appends it.
-export function createTimePanel() {
+export function createTimePanel({ onChange }) {
   const panel = document.createElement('div');
   panel.style.cssText =
     'position:absolute; top:10px; left:10px; font-family:sans-serif; ' +
@@ -23,6 +23,12 @@ export function createTimePanel() {
     hourInput.value = hour;
     hourValue.textContent = `${Math.round(hour)}:00`;
   }
+
+  hourInput.addEventListener('input', (e) => {
+    const hour = Number(e.target.value);
+    update(hour);
+    if (onChange) onChange(hour);
+  });
 
   return { panel, hourInput, update };
 }

@@ -35,13 +35,14 @@ scene.add(roads);
 scene.fog = new THREE.Fog(COLOUR.fog, 900, 1800);
 
 // ---- Time-of-day UI (step 1c) ----
-const { panel, hourInput, update: updateTimeUI } = createTimePanel();
-document.body.appendChild(panel);
-
-hourInput.addEventListener('input', (e) => {
-  TIME.hour = Number(e.target.value);
-  updateTimeUI(TIME.hour);
+const { panel, hourInput, update: updateTimeUI } = createTimePanel({
+  onChange: (hour) => {
+    console.log('time slider -> hour', hour);
+    TIME.hour = hour;
+    applyHour(hour);
+  },
 });
+document.body.appendChild(panel);
 
 // Apply lighting for the current hour immediately (hour 12 = step 1b look).
 function applyHour(hour) {
