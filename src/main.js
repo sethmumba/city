@@ -5,7 +5,8 @@ import { createLights, updateLights } from './lights.js';
 import { createSky, updateSky } from './sky.js';
 import { createGround } from './city/ground.js';
 import { createRoads } from './city/roads.js';
-import { COLOUR, TIME, dayFactor, NIGHT } from './config.js';
+import { COLOUR, TIME } from './config.js';
+import { createTimePanel } from './ui/time.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -34,28 +35,8 @@ scene.add(roads);
 scene.fog = new THREE.Fog(COLOUR.fog, 900, 1800);
 
 // ---- Time-of-day UI (step 1c) ----
-const panel = document.createElement('div');
-panel.style.cssText =
-  'position:absolute; top:10px; left:10px; font-family:sans-serif; ' +
-  'font-size:12px; color:#111; background:rgba(255,255,255,0.85); ' +
-  'padding:8px 10px; border-radius:6px; pointer-events:none;';
-panel.innerHTML = `
-  <div style="font-weight:bold; margin-bottom:6px; pointer-events:auto;">Time of day</div>
-  <label style="display:block; margin:4px 0;">
-    <input type="range" id="time-hour" min="0" max="24" step="1" value="${TIME.hour}"
-      style="width:160px; vertical-align:middle;">
-    <span id="time-value" style="margin-left:8px;">${TIME.hour}:00</span>
-  </label>
-`;
-document.body.insertBefore(panel, renderer.domElement);
-
-const hourInput = panel.querySelector('#time-hour');
-const hourValue = panel.querySelector('#time-value');
-
-function updateTimeUI(hour) {
-  hourInput.value = hour;
-  hourValue.textContent = `${Math.round(hour)}:00`;
-}
+const { panel, hourInput, update: updateTimeUI } = createTimePanel();
+document.body.appendChild(panel);
 
 hourInput.addEventListener('input', (e) => {
   TIME.hour = Number(e.target.value);
