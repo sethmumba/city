@@ -4,9 +4,9 @@ import { TIME } from '../config.js';
 export function createTimePanel({ onChange }) {
   const panel = document.createElement('div');
   panel.style.cssText =
-    'position:absolute; top:10px; left:10px; font-family:sans-serif; ' +
-    'font-size:12px; color:#111; background:rgba(255,255,255,0.85); ' +
-    'padding:8px 10px; border-radius:6px; pointer-events:none;';
+    'position:fixed; top:10px; left:10px; z-index:10; font-family:sans-serif; ' +
+    'font-size:12px; color:#111; background:rgba(255,255,255,0.9); ' +
+    'padding:8px 10px; border-radius:6px; pointer-events:auto;';
   panel.innerHTML = `
     <div style="font-weight:bold; margin-bottom:6px; pointer-events:auto;">Time of day</div>
     <label style="display:block; margin:4px 0;">
@@ -29,6 +29,10 @@ export function createTimePanel({ onChange }) {
     update(hour);
     if (onChange) onChange(hour);
   });
+
+  // Dragging the slider must not move the camera behind the panel.
+  panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+  panel.addEventListener('wheel', (e) => e.stopPropagation());
 
   return { panel, hourInput, update };
 }

@@ -37,7 +37,6 @@ scene.fog = new THREE.Fog(COLOUR.fog, 900, 1800);
 // ---- Time-of-day UI (step 1c) ----
 const { panel, hourInput, update: updateTimeUI } = createTimePanel({
   onChange: (hour) => {
-    console.log('time slider -> hour', hour);
     TIME.hour = hour;
     applyHour(hour);
   },
