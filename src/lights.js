@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LIGHTS, dayFactor, nightFactor, NIGHT, lerpColor } from './config.js';
+import { lightingAt } from './config.js';
 
 export function createLights() {
   const sun = new THREE.DirectionalLight(0xffffff, 0);
@@ -20,36 +20,29 @@ export function createLights() {
   moon.shadow.mapSize.width = 2048;
   moon.shadow.mapSize.height = 2048;
 
-  const hemi = new THREE.HemisphereLight(
-    LIGHTS.skyColour,
-    LIGHTS.groundColour,
-    0
-  );
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 0);
 
   return { sun, moon, hemi };
 }
 
-// Update light intensities/colours by hour. Only one light casts shadows at a
-// time: the sun by day, the moon by night. At hour 12 the sun keeps its exact
-// step-1b intensity (LIGHTS.sunIntensity) so noon is unchanged.
+// Drive sun, moon and hemisphere light from the hour keyframes. Hemisphere
+// intensity never drops below 1.2. Only one light casts shadows at a time:
+// sun by day, moon by night.
 export function updateLights({ sun, moon, hemi }, hour) {
-  const df = dayFactor(hour);
-  const nf = nightFactor(hour);
+  const l = lightingAt(hour);
 
-  // Sun: bright at noon, off at night.
-  const sunIntensity = LIGHTS.sunIntensity * df;
+  const sunIntensity = Math.max(l.sunIntensity, 0);
   sun.intensity = sunIntensity;
-  sun.castShadow = df > nf;
+  sun.color.setHex(l.sunColour);
+  sun.castShadow = sunIntensity > l.moonIntensity;
 
-  // Moon: brightest at midnight, off at noon.
-  const moonIntensity = NIGHT.moonIntensity * nf;
+  const moonIntensity = Math.max(l.moonIntensity, 0);
   moon.intensity = moonIntensity;
-  moon.castShadow = nf > df;
+  moon.color.setHex(l.moonColour);
+  moon.castShadow = moonIntensity > sunIntensity;
 
-  // Hemisphere light blends sky/ground colour by hour.
-  const skyHex = lerpColor(LIGHTS.skyColour, NIGHT.skyColour, nf);
-  const groundHex = lerpColor(LIGHTS.groundColour, NIGHT.groundColour, nf);
-  hemi.color.setHex(skyHex);
-  hemi.groundColor.setHex(groundHex);
-  hemi.intensity = LIGHTS.hemisphereIntensity * df + NIGHT.hemiIntensity * nf;
+  const hemiIntensity = Math.max(l.hemiIntensity, 1.2);
+  hemi.intensity = hemiIntensity;
+  hemi.color.setHex(l.hemiSky);
+  hemi.groundColor.setHex(l.hemiGround);
 }

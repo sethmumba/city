@@ -73,21 +73,91 @@ export const LIGHTS = {
   groundColour: 0x8a8170,
 };
 
-// ---- Time of day (step 1c) ----
+// ---- Time of day keyframes (step 1c) ----
+// Each keyframe (hour 0-24) defines sky top colour, horizon colour,
+// hemisphere intensity/colours, sun/moon intensity and the Sky addon
+// visibility (1 = Sky addon, 0 = night gradient). Values blend smoothly
+// between keyframes; hour 12 matches step 1b exactly.
 export const TIME = {
   hour: 12,
-  sunrise: 6,
-  sunset: 18,
 };
 
-// Day factor: 1 at noon, 0 at sunrise/sunset and all through the night.
-// Smooth sine ramp; continuous (no jumps) at 06 and 18.
-export function dayFactor(hour = TIME.hour) {
+const NIGHT_VALUES = {
+  skyTop: 0x0b1630, horizon: 0x223258,
+  hemi: 1.2, hemiSky: 0x6f86b8, hemiGround: 0x3a3f4a,
+  sun: 0, sunColour: 0xffffff,
+  moon: 0.9, moonColour: 0xa9bfe8,
+  skyVisibility: 0,
+};
+const SUNRISE_VALUES = {
+  skyTop: 0xf4d8a8, horizon: 0xd9996a,
+  hemi: 1.4, hemiSky: 0x9fb3d8, hemiGround: 0x5a6a70,
+  sun: 1.5, sunColour: 0xffb27a,
+  moon: 0.3, moonColour: 0xffffff,
+  skyVisibility: 1,
+};
+const MORNING_VALUES = {
+  skyTop: 0xd8eefc, horizon: 0xcfe3f5,
+  hemi: 1.6, hemiSky: 0xb8d4ee, hemiGround: 0x7a9668,
+  sun: 2.5, sunColour: 0xffd8a8,
+  moon: 0, moonColour: 0xffffff,
+  skyVisibility: 1,
+};
+const NOON_VALUES = {
+  skyTop: 0xcfe3f5, horizon: 0xe5e8ea,
+  hemi: 1.875, hemiSky: 0xcfe3f5, hemiGround: 0x8a8170,
+  sun: 3.75, sunColour: 0xffffff,
+  moon: 0, moonColour: 0xffffff,
+  skyVisibility: 1,
+};
+
+export const TIME_KEYFRAMES = [
+  { hour: 0,  ...NIGHT_VALUES },
+  { hour: 5,  ...NIGHT_VALUES },
+  { hour: 6,  ...SUNRISE_VALUES },
+  { hour: 7,  ...MORNING_VALUES },
+  { hour: 12, ...NOON_VALUES },
+  { hour: 17, ...MORNING_VALUES },
+  { hour: 18, ...SUNRISE_VALUES },
+  { hour: 19, ...NIGHT_VALUES },
+  { hour: 24, ...NIGHT_VALUES },
+];
+
+// Smoothstep: zero slope at each end so blending between keyframes has no jumps.
+export function smoothstep(t) {
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+// Interpolated lighting for a given hour (0-24).
+export function lightingAt(hour = TIME.hour) {
   const h = ((hour % 24) + 24) % 24;
-  if (h <= TIME.sunrise || h >= TIME.sunset) return 0;
-  const t = (h - TIME.sunrise) / (TIME.sunset - TIME.sunrise);
-  const s = Math.sin(Math.PI * t);
-  return s * s; // raised cosine: 0 at 06/18, 1 at noon, zero slope at all bounds
+  const frames = TIME_KEYFRAMES;
+  let k0 = frames[0], k1 = frames[frames.length - 1];
+  for (let i = 0; i < frames.length - 1; i++) {
+    if (h >= frames[i].hour && h <= frames[i + 1].hour) {
+      k0 = frames[i]; k1 = frames[i + 1]; break;
+    }
+  }
+  const span = k1.hour - k0.hour;
+  const t = span > 0 ? smoothstep((h - k0.hour) / span) : 0;
+  const inv = 1 - t;
+  return {
+    skyTop: lerpColor(k0.skyTop, k1.skyTop, t),
+    horizon: lerpColor(k0.horizon, k1.horizon, t),
+    hemiIntensity: k0.hemi * inv + k1.hemi * t,
+    hemiSky: lerpColor(k0.hemiSky, k1.hemiSky, t),
+    hemiGround: lerpColor(k0.hemiGround, k1.hemiGround, t),
+    sunIntensity: k0.sun * inv + k1.sun * t,
+    sunColour: lerpColor(k0.sunColour, k1.sunColour, t),
+    moonIntensity: k0.moon * inv + k1.moon * t,
+    moonColour: lerpColor(k0.moonColour, k1.moonColour, t),
+    skyVisibility: k0.skyVisibility * inv + k1.skyVisibility * t,
+  };
+}
+
+// Backwards-compatible helpers (derived from keyframes).
+export function dayFactor(hour = TIME.hour) {
+  return lightingAt(hour).skyVisibility;
 }
 export function nightFactor(hour = TIME.hour) {
   return 1 - dayFactor(hour);
@@ -97,24 +167,24 @@ export function nightFactor(hour = TIME.hour) {
 // (overhead). At hour 12 this is 0.35, matching the Sky value from step 1b.
 export function sunPhi(hour = TIME.hour) {
   const h = ((hour % 24) + 24) % 24;
-  if (h >= TIME.sunrise && h <= TIME.sunset) {
+  const sunrise = 6, sunset = 18;
+  if (h >= sunrise && h <= sunset) {
     const df = dayFactor(h);
     return Math.PI / 2 - df * (Math.PI / 2 - 0.35);
   }
-  // Night: sun below horizon, straight down at midnight.
-  const nh = h < TIME.sunrise ? h + 24 : h; // 18 .. 30
-  const t = (nh - TIME.sunset) / (TIME.sunrise + 24 - TIME.sunset);
+  const nh = h < sunset ? h + 24 : h;
+  const t = (nh - sunset) / (sunrise + 24 - sunset);
   return Math.PI / 2 + Math.sin(Math.PI * t) * (Math.PI / 2);
 }
 
-// Night colours: dark blue, never black.
+// Night colours: hour-0 keyframe values, dark blue, never black.
 export const NIGHT = {
-  skyColour: 0x0a0a1a,
-  groundColour: 0x040408,
-  fog: 0x0a0a1a,
-  hemiIntensity: 0.5,
-  moonIntensity: 0.5,
-  moonColour: 0xffffff,
+  skyColour: 0x0b1630,
+  groundColour: 0x3a3f4a,
+  fog: 0x223258,
+  hemiIntensity: 1.2,
+  moonIntensity: 0.9,
+  moonColour: 0xa9bfe8,
 };
 
 // Linear interpolate between two hex colours by factor t (0..1). Returns hex.
