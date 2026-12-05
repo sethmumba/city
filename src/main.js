@@ -1,14 +1,22 @@
 import * as THREE from 'three';
 import { createScene, createCamera, createRenderer, createControls } from './scene.js';
 import { createLights } from './lights.js';
+import { createSky } from './sky.js';
 import { createGround } from './city/ground.js';
 import { createRoads } from './city/roads.js';
 
 const scene = createScene();
-// Temporary light blue background until sky is added in step 1b.
-scene.background = new THREE.Color(0x87cceb);
 const camera = createCamera();
 const renderer = createRenderer();
+
+// Step 1b: ACES tone mapping, correct colour space, exposure 0.5.
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.5;
+
+// Sky (no temporary blue background).
+const { sky, uniforms, sunPosition } = createSky(scene);
+
 const controls = createControls(camera, renderer.domElement);
 
 const { ambient, sun } = createLights();
