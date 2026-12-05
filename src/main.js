@@ -5,6 +5,8 @@ import { createGround } from './city/ground.js';
 import { createRoads } from './city/roads.js';
 
 const scene = createScene();
+// Temporary light blue background until sky is added in step 1b.
+scene.background = new THREE.Color(0x87cceb);
 const camera = createCamera();
 const renderer = createRenderer();
 const controls = createControls(camera, renderer.domElement);

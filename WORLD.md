@@ -37,7 +37,10 @@ engine, pathfinding libraries, intro screen, camera animation or auto-rotate.
 ## Roads
 - Cross-section 16: sidewalk 3, lane 5, lane 5, sidewalk 3.
 - Traffic drives on the LEFT.
-- Sidewalks raised 0.15. Dashed centre line, stop lines, zebra crossings.
+- Sidewalks raised 0.15 above road surface.
+- Heights: road surface y = 0.02, road markings y = 0.08, sidewalk top
+  y = 0.17. No two surfaces may overlap at the same height, including
+  at intersections and bridge decks.
 - Flat layers must not z-fight: separate heights by at least 0.02.
 - Row j3 is the river. East-west roads run along both banks.
   All 7 north-south roads cross it on bridges with railings and piers.
