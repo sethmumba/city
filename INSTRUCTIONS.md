@@ -13,6 +13,7 @@ Build what WORLD.md describes.
 - If a bug survives 2 attempts, stop and explain what you know.
 - Never claim something looks or works right unless you saw it.
   "Build passed" is not "it works". I check the browser.
+- - Run npm run build before committing and fix any errors.
 
 ## Code
 - Vite + vanilla JS + Three.js 0.163.0. No new packages without asking.

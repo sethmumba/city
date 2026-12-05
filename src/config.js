@@ -30,7 +30,7 @@ export const CITY = {
   sidewalkHeight: 0.15,
   // River row j3 spans z [8, 88]
   river: {
-    x0: -296, x1: 296,
+    x0: -1500, x1: 1500,
     z0: 8, z1: 88,
     waterY: -3,
     bedY: -6,

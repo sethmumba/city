@@ -19,7 +19,7 @@ const roads = createRoads();
 scene.add(roads);
 
 // Fog matching ground colour, far enough to hide the plain edge.
-scene.fog = new THREE.Fog(0x8aa878, 200, 1400);
+scene.fog = new THREE.Fog(0x8aa878, 900, 1800);
 
 document.body.appendChild(renderer.domElement);
 

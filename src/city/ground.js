@@ -30,11 +30,13 @@ export function createGround() {
   const g = new THREE.Group();
   const groundMat = new THREE.MeshStandardMaterial({ color: COLOUR.ground });
 
-  // Outside plain: four strips around the city footprint (-296..296) to 1500.
-  addPlane(g, groundMat, 3000, 1204, 0, -898, 0);   // north
-  addPlane(g, groundMat, 3000, 1204, 0, 898, 0);    // south
-  addPlane(g, groundMat, 1204, 3000, -898, 0, 0);   // west
-  addPlane(g, groundMat, 1204, 3000, 898, 0, 0);    // east
+  // Outside plain strips. The city footprint is -296..296 in x and z, but
+  // the river gap runs full width (x -1500..1500, z 8..88). Leave a clean
+  // gap there instead of drawing ground over it.
+  addPlane(g, groundMat, 3000, 1204, 0, -898, 0);   // north: z -1500..-296
+  addPlane(g, groundMat, 3000, 1204, 0, 898, 0);    // south: z 296..1500
+  addPlane(g, groundMat, 296, 3000, -148, 0, 0);    // west:  x -1500..-296
+  addPlane(g, groundMat, 296, 3000, 148, 0, 0);     // east:  x 296..1500
 
   // Block-interior ground for every non-river block (exactly between roads,
   // so no overlap with road/sidewalk planes → no z-fight).
@@ -47,8 +49,8 @@ export function createGround() {
     }
   }
 
-  // River: a real gap in the ground (no ground plane here).
-  const riverW = CITY.river.x1 - CITY.river.x0;   // 592
+  // River: a real gap in the ground, full width (-1500..1500).
+  const riverW = CITY.river.x1 - CITY.river.x0;   // 3000
   const riverD = CITY.river.z1 - CITY.river.z0;   // 80
   const riverZ = (CITY.river.z0 + CITY.river.z1) / 2; // 48
 

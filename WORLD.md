@@ -41,8 +41,9 @@ engine, pathfinding libraries, intro screen, camera animation or auto-rotate.
 - Flat layers must not z-fight: separate heights by at least 0.02.
 - Row j3 is the river. East-west roads run along both banks.
   All 7 north-south roads cross it on bridges with railings and piers.
-- The ground must have a real gap for the river (not water drawn over a
-  solid plane). Water at y = -3, river bed at y = -6, stone embankment walls.
+- The river runs the full width of the plain (-1500..+1500 in x), with a
+  real gap in the ground (not water drawn over a solid plane). Water at
+  y = -3, river bed at y = -6, stone embankment walls.
 
 ## Buildings
 - Stay inside their block, 2 units back from the sidewalk. Never overlap.
@@ -116,7 +117,8 @@ Rendering and audio only read it.
 - Snow: whitens roofs, ground, trees and sidewalks by snowDepth. Roads stay
   darker. Never pure white.
 - Trees change by season: blossom, green, orange, bare.
-- Fog and horizon colour match the sky at every hour.
+- Fog and horizon colour match the sky at every hour. Fog starts about
+  900 units out and ends about 1800, so the city itself is fog-free.
 - Wind moves trees, rain, snow, clouds and smoke in the same direction.
 
 ## Traffic
@@ -162,7 +164,7 @@ Rendering and audio only read it.
 - A missing file logs one warning and must not break the app.
 
 ## Camera
-- OrbitControls with damping. Start position (320, 260, 380), target (0,0,0).
+- OrbitControls with damping. Start position (240, 200, 290), target (0,0,0).
 - Distance 20-900, maxPolarAngle 1.45, target kept within the city.
 - Never moves on its own. Resize updates camera and renderer.
 

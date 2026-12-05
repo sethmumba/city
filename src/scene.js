@@ -8,7 +8,7 @@ export function createScene() {
 
 export function createCamera() {
   const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 2000);
-  camera.position.set(320, 260, 380);
+  camera.position.set(240, 200, 290);
   return camera;
 }
 
