@@ -91,9 +91,7 @@ export function createTrafficDebug(graph, signals, streetlights, scene) {
 
   return {
     update(signals) {
-      // Drive the streetlight signal lenses (all lenses share one global hook).
-      signals.apply(streetlights, 0);
-            for (let n = 0; n < nodes.length; n++) {
+      for (let n = 0; n < nodes.length; n++) {
         const node = nodes[n];
         const ix = intersectionIndex(node.x ?? node.c, node.z);
         const axis = approachAxis(node.d);

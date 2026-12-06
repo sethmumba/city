@@ -24,7 +24,7 @@ import { buildSignals } from './traffic/signals.js';
 import { createTrafficDebug } from './traffic/debug.js';
 import { createCars } from './traffic/cars.js';
 import { CITY, COLOUR, lightingAt } from './config.js';
-import { STATE, SIM, MOTION, advance, setSpeed } from './state/index.js';
+import { STATE, SIM, MOTION, DELTA, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
 import { createDebug } from './ui/debug.js';
 
@@ -173,6 +173,8 @@ function animate() {
   advance(dt);
   applyHour();
   updatePanel();
+  // Traffic light lenses follow the MOTION clock every frame (not just ?debug).
+  signals.apply(streetlights, 0);
   if (debug) debug.tick();
   if (trafficDebug) trafficDebug.update(signals);
 
