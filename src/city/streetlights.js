@@ -137,7 +137,7 @@ function instanceMatrix(x, z, dx, dz, forward) {
   const theta = forward === 'x' ? Math.atan2(-dz, dx) : Math.atan2(dx, dz);
   rotY.makeRotationY(theta);
   matrix.copy(trans).multiply(rotY); // translate * rotate (column vectors)
-  return matrix;
+  return matrix.clone();
 }
 
 export function createStreetlights() {
@@ -212,6 +212,8 @@ export function createStreetlights() {
   for (let i = 0; i < tlMatrices.length; i++) tl.setMatrixAt(i, tlMatrices[i]);
   sl.count = slMatrices.length;
   tl.count = tlMatrices.length;
+  sl.frustumCulled = false;
+  tl.frustumCulled = false;
   streetlightCount = slMatrices.length;
   trafficLightCount = tlMatrices.length;
 
