@@ -56,7 +56,7 @@ function makeWindowCanvases(s, h, rows, cols, litProb) {
       const pad = 4;
       const w = px - 2 * pad;
       const hh = py - 2 * pad;
-      cx.fillStyle = lit ? '#ffecd5' : glass;
+      cx.fillStyle = glass;
       cx.fillRect(x + pad, y + pad, w, hh);
       if (lit) {
         ex.fillStyle = '#ffffff';
