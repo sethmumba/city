@@ -52,14 +52,12 @@ export function createGround() {
   const riverZ = (CITY.riverZ0 + CITY.riverZ1) / 2;
 
   // River bed at y = -6.
-  addPlane(g, stone, riverW, riverD, 0, riverZ, CITY.river.bedY);
-
+  addPlane(g, stone, riverW, riverD, 0, riverZ, CITY.bedY);
   // Water at y = -3.
-  addPlane(g, waterMat, riverW, riverD, 0, riverZ, CITY.river.waterY);
-
+  addPlane(g, waterMat, riverW, riverD, 0, riverZ, CITY.waterY);
   // Embankment walls along z = riverZ0 and z = riverZ1, bed (-6) up to sidewalk top (0.17).
-  const wallY = (CITY.river.bedY + CITY.sidewalkY) / 2;
-  const wallH = CITY.sidewalkY - CITY.river.bedY;
+  const wallY = (CITY.bedY + CITY.sidewalkY) / 2;
+  const wallH = CITY.sidewalkY - CITY.bedY;
   const wallBox = new THREE.BoxGeometry(riverW, wallH, 1);
   for (const z of [CITY.riverZ0 + 0.5, CITY.riverZ1 - 0.5]) {
     const w = new THREE.Mesh(wallBox, stone);
