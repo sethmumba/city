@@ -12,9 +12,31 @@
 // Early evening you then see windows light up one by one; late at night only a
 // scattering stay on (about 25% of windows when windowFactor is 0.2).
 
+import { STATE } from '../state/index.js';
+
 function smoothstep(t) {
   t = t < 0 ? 0 : t > 1 ? 1 : t;
   return t * t * (3 - 2 * t);
+}
+
+// Extra "dimness" from fog, heavy cloud and rain (0..1). Smoothed over about
+// 2 real seconds so lights fade rather than snap. Module state, no allocation.
+let dimSmooth = 0;
+let lastT = 0;
+function weatherDim() {
+  const fd = Number.isFinite(STATE.fogDensity) ? STATE.fogDensity : 0;
+  const cc = Number.isFinite(STATE.cloudCover) ? STATE.cloudCover : 0;
+  const rn = Number.isFinite(STATE.rain) ? STATE.rain : 0;
+  const fog = Math.max(0, (fd - 0.3) / 0.7);
+  const cloud = Math.max(0, (cc - 0.7) / 0.3) * 0.6;
+  const rain = rn * 0.6;
+  const target = Math.min(1, Math.max(fog, cloud, rain));
+  if (!Number.isFinite(dimSmooth)) dimSmooth = 0;
+  const now = typeof performance !== 'undefined' ? performance.now() * 0.001 : 0;
+  const dt = Math.min(0.1, Math.max(0, now - lastT));
+  lastT = now;
+  dimSmooth += (target - dimSmooth) * (1 - Math.exp(-dt / 2));
+  return dimSmooth;
 }
 
 // Lit windows: 0 before 17:30, smooth rise to 1 by 19:00, 1 until 23:00,
@@ -57,8 +79,9 @@ function lampFactor(h) {
 
 export function nightFactors(hour, out) {
   const h = ((hour % 24) + 24) % 24; // normalise to [0, 24)
-  out.windowFactor = windowFactor(h);
-  out.lampFactor = lampFactor(h);
+  const dim = weatherDim();
+  out.windowFactor = Math.max(windowFactor(h), dim * 0.8);
+  out.lampFactor = Math.max(lampFactor(h), dim);
   return out;
 }
 
