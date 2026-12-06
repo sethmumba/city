@@ -21,6 +21,12 @@ function intersectionIndex(cx, cz) {
   return j * BLOCKS + i;
 }
 
+const SIGNAL_COLOUR = {
+  red: 0xff2a1f,
+  amber: 0xffb000,
+  green: 0x22e06a,
+};
+
 export function createTrafficDebug(graph, signals, streetlights, scene) {
   const { nodes, edges, edgePoints } = graph;
 
@@ -49,20 +55,25 @@ export function createTrafficDebug(graph, signals, streetlights, scene) {
   scene.add(straightLine);
   scene.add(turnLine);
 
-  // Stop-line discs at every node, coloured by signal state.
-  const discGeo = new THREE.CircleGeometry(0.7, 16).rotateX(-Math.PI / 2);
+  // Stop-line discs at every node, coloured per-instance by signal state.
+  const discGeo = new THREE.CircleGeometry(1.2, 16).rotateX(-Math.PI / 2);
   const discMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     vertexColors: true,
+    toneMapped: false,
+    fog: false,
+    depthTest: false,
+    transparent: true,
+    renderOrder: 10,
   });
   const discs = new THREE.InstancedMesh(discGeo, discMat, nodes.length);
   const discM = new THREE.Matrix4();
   const tmp = new THREE.Color();
   for (let n = 0; n < nodes.length; n++) {
     const node = nodes[n];
-    discM.makeTranslation(node.x, 0.06, node.z);
+    discM.makeTranslation(node.x, 0.5, node.z);
     discs.setMatrixAt(n, discM);
-    discs.setColorAt(n, tmp.setHex(0xaa0000));
+    discs.setColorAt(n, tmp.setHex(SIGNAL_COLOUR.red));
   }
   discs.instanceMatrix.needsUpdate = true;
   discs.instanceColor.needsUpdate = true;
@@ -70,17 +81,12 @@ export function createTrafficDebug(graph, signals, streetlights, scene) {
   scene.add(discs);
 
   const setDiscColor = (n, state) => {
-    if (state === 'green') tmp.setHex(0x00aa00);
-    else if (state === 'amber') tmp.setHex(0xaa8800);
-    else tmp.setHex(0xaa0000);
-    discs.setColorAt(n, tmp);
+    discs.setColorAt(n, tmp.setHex(SIGNAL_COLOUR[state] || SIGNAL_COLOUR.red));
   };
 
   return {
-    update() {
-      // Drive the streetlight signal lenses. All lenses share one global hook,
-      // so show the phase of the first intersection; per-node discs below use
-      // each node's own intersection phase (with its stagger offset).
+    update(signals) {
+      // Drive the streetlight signal lenses (all lenses share one global hook).
       signals.apply(streetlights, 0);
       for (let n = 0; n < nodes.length; n++) {
         const node = nodes[n];

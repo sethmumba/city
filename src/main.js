@@ -22,7 +22,7 @@ import { nightFactors } from './lighting/night.js';
 import { buildGraph } from './traffic/graph.js';
 import { buildSignals } from './traffic/signals.js';
 import { createTrafficDebug } from './traffic/debug.js';
-import { COLOUR, lightingAt } from './config.js';
+import { CITY, COLOUR, lightingAt } from './config.js';
 import { STATE, SIM, MOTION, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
 import { createDebug } from './ui/debug.js';
@@ -169,7 +169,7 @@ function animate() {
   applyHour();
   updatePanel();
   if (debug) debug.tick();
-  if (trafficDebug) trafficDebug.update();
+  if (trafficDebug) trafficDebug.update(signals);
 
   controls.update();
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
