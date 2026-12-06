@@ -285,11 +285,41 @@ export function createStreetlights() {
   group.add(instanced(lampLensGeo, lampLensMat, slMatrices));
   group.add(instanced(lampHeadGeo, lampHeadMat, slMatrices));
   group.add(instanced(glowDiscGeo, glowMat, slMatrices));
-  group.add(instanced(trafficLightGeo, trafficLightMat, [...tlNS, ...tlEW]));
+  const tlAll = [...tlNS, ...tlEW];
+  group.add(instanced(trafficLightGeo, trafficLightMat, tlAll));
+
+  // Per-lens colour: each traffic light knows its intersection and axis.
+  const nearIdx = (v) => {
+    let b = 0;
+    for (let k = 1; k < centres.length; k++) {
+      if (Math.abs(centres[k] - v) < Math.abs(centres[b] - v)) b = k;
+    }
+    return b;
+  };
+  const metaOf = (list, axis) => list.map((m) => ({
+    ix: nearIdx(m.elements[14]) * centres.length + nearIdx(m.elements[12]),
+    axis,
+  }));
+  const tlInfo = [...metaOf(tlNS, 'ns'), ...metaOf(tlEW, 'ew')];
+  const LENS = {
+    r: [DIM_RED, LIT_RED],
+    a: [DIM_AMBER, LIT_AMBER],
+    g: [DIM_GREEN, LIT_GREEN],
+  };
+  const lensMeshes = {};
+  const tmpC = new THREE.Color();
   for (const k of ['r', 'a', 'g']) {
-    group.add(instanced(lensGeos[k], signalMats.ns[k], tlNS));
-    group.add(instanced(lensGeos[k], signalMats.ew[k], tlEW));
+    const im = instanced(
+      lensGeos[k],
+      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+      tlAll
+    );
+    for (let i = 0; i < tlAll.length; i++) im.setColorAt(i, tmpC.setHex(LENS[k][0]));
+    im.instanceColor.needsUpdate = true;
+    lensMeshes[k] = im;
+    group.add(im);
   }
+  const lastState = new Int8Array(tlAll.length).fill(-1);
 
   streetlightCount = slMatrices.length;
   trafficLightCount = tlNS.length + tlEW.length;
@@ -299,6 +329,22 @@ export function createStreetlights() {
     lampLensMat.emissiveIntensity = t * 3;
     lampHeadMat.emissiveIntensity = t * 6;
     glowMat.opacity = t;
+  };
+    group.userData.setSignalStates = (getSignal) => {
+    let changed = false;
+    for (let i = 0; i < tlInfo.length; i++) {
+      const s = getSignal(tlInfo[i].ix, tlInfo[i].axis);
+      const code = s === 'green' ? 2 : s === 'amber' ? 1 : 0;
+      if (code === lastState[i]) continue;
+      lastState[i] = code;
+      changed = true;
+      lensMeshes.r.setColorAt(i, tmpC.setHex(code === 0 ? LIT_RED : DIM_RED));
+      lensMeshes.a.setColorAt(i, tmpC.setHex(code === 1 ? LIT_AMBER : DIM_AMBER));
+      lensMeshes.g.setColorAt(i, tmpC.setHex(code === 2 ? LIT_GREEN : DIM_GREEN));
+    }
+    if (changed) {
+      for (const k of ['r', 'a', 'g']) lensMeshes[k].instanceColor.needsUpdate = true;
+    }
   };
   group.userData.setSignals = (state) => {
     const ON = 2.5;

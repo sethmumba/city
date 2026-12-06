@@ -113,8 +113,15 @@ export function createCars({ signals = null } = {}) {
     let sigIx = -1, sigAxis = null;
     if (e.type === 'straight') {
       const node = nodes[e.to];
-      const xi = centres.indexOf(node.c), zi = centres.indexOf(node.z);
-      if (xi >= 0 && zi >= 0) { sigIx = zi * centres.length + xi; sigAxis = graph.approachAxis(node.d); }
+            const near = (v) => {
+        let b = 0;
+        for (let k = 1; k < centres.length; k++) {
+          if (Math.abs(centres[k] - v) < Math.abs(centres[b] - v)) b = k;
+        }
+        return b;
+      };
+      sigIx = near(node.z) * centres.length + near(node.x ?? node.c);
+      sigAxis = (node.d === 'N' || node.d === 'S') ? 'ns' : 'ew';
     }
     edgeData.set(e, { xs, zs, cum, n, total: cum[n - 1], sigIx, sigAxis });
   }
@@ -321,8 +328,10 @@ export function createCars({ signals = null } = {}) {
       }
       // traffic signal at the stop line
       const sig = signalsRef ? signalAtStopLine(c.edge) : null;
-      if (sig) {
+            if (sig) {
         const state = sig;
+        let stop = false;
+        let stopTarget = FRONT_STOP_GAP;
         // Distance needed to stop at RED_BRAKE from current speed.
         const brakeDist = (v * v) / (2 * RED_BRAKE);
         if (state === 'red') {

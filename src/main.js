@@ -164,6 +164,7 @@ handleResize(camera, renderer);
 
 // Two clocks: sim clock (1 day = 6 real min at 1x) drives time/weather;
 // motion clock (real seconds) drives animation. 0x pauses both.
+const signalGetter = (i, axis) => signals.getSignal(i, axis);
 const MAX_DT = 0.1;
 let last = performance.now();
 function animate() {
@@ -177,7 +178,7 @@ function animate() {
   applyHour();
   updatePanel();
   // Traffic light lenses follow the MOTION clock every frame (not just ?debug).
-  signals.apply(streetlights, 0);
+  streetlights.userData.setSignalStates(signalGetter);
   if (debug) debug.tick();
   if (trafficDebug) trafficDebug.update(signals);
 
