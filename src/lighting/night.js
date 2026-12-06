@@ -1,5 +1,16 @@
 // Step 3c: night lighting factors driven by STATE.hour (0-24).
 // No per-frame allocation: call nightFactors(hour, out) with a reused out object.
+//
+// Realism pass: the schedule below is unchanged (nightFactors behaves exactly as
+// before). Real cities do not switch every window or lamp on at the same instant,
+// so three small pure helpers are added. Give each window / lamp a fixed random
+// number in [0, 1) once at build time and pass it in each frame:
+//
+//   const lit  = windowLit(out.windowFactor, windowRnd[i]);   // 0..1 per window
+//   const lamp = lampLit(out.lampFactor, lampRnd[i]) * lampFlicker(t, lampRnd[i]);
+//
+// Early evening you then see windows light up one by one; late at night only a
+// scattering stay on (about 25% of windows when windowFactor is 0.2).
 
 function smoothstep(t) {
   t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -49,4 +60,24 @@ export function nightFactors(hour, out) {
   out.windowFactor = windowFactor(h);
   out.lampFactor = lampFactor(h);
   return out;
+}
+
+// Per-window brightness 0..1. rnd is the window's fixed random number in [0, 1).
+// Each window has its own switch-on point, so the city fills with light gradually.
+// factor 0 -> every window off, factor 1 -> every window on.
+export function windowLit(factor, rnd) {
+  return smoothstep((factor - rnd * 0.8) / 0.2);
+}
+
+// Per-lamp brightness 0..1. Lamps come on over a slightly staggered window, like
+// photocell-controlled street lights, instead of all at the same instant.
+export function lampLit(factor, rnd) {
+  return smoothstep((factor - rnd * 0.5) / 0.5);
+}
+
+// Subtle sodium/LED lamp shimmer, multiplies lamp intensity (stays within 0.93-1).
+// t is time in seconds, rnd the lamp's fixed random number in [0, 1).
+export function lampFlicker(t, rnd) {
+  const a = Math.sin(t * 23 + rnd * 100) * Math.sin(t * 7.3 + rnd * 40);
+  return 1 - 0.07 * (a > 0 ? a : 0);
 }
