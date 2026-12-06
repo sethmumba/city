@@ -152,10 +152,10 @@ export function createRoads() {
       dashes(g, A + dashFrom, cz, B - dashFrom, cz, true, markY);
 
       // West approach to A: heading west (-x), left lane = south = cz..cz+5
-      stopLine(g, A + stopFrom, cz, cz + laneW, true);
+      stopLine(g, cz, cz + laneW, A + stopFrom, true);
       zebra(g, A + zebraInner, A + zebraOuter, cz, true);
       // East approach to B: heading east (+x), left lane = north = cz-5..cz
-      stopLine(g, B - stopFrom, cz - laneW, cz, true);
+      stopLine(g, cz - laneW, cz, B - stopFrom, true);
       zebra(g, B - zebraOuter, B - zebraInner, cz - laneW, true);
     }
   }
