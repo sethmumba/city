@@ -28,6 +28,10 @@
 
 `src/city/marketStalls.js` — createMarketStalls(); `group.userData.setPackedUp(amount)`, `packedUp`. Uses `nearPole` from trees.js.
 
+`src/agents/people.js` — createPeople(); `group.userData.setDensity(d)`, `group.userData.setUmbrellas(amount)` (no-op hook for a later step), `group.userData.update(dt)`. People walk keep-right sidewalk loops around R/C/D/I blocks on the MOTION clock; no road crossings.
+
+`src/agents/personModels.js` — 18-model people library. Exports: `VARIANTS`, `makePersonParts(v)` -> { body, leg, arm, dims }, `createPersonMaterial()`, `SKIN_TONES`, `SKIN_SETS`, `TOP_PALETTES`, `BOTTOM_PALETTES`. One model = 3 InstancedMeshes (body/leg/arm); per-instance iTop/iBottom/iSkin slot colours read by the slot material.
+
 `src/lighting/night.js` — nightFactors(hour, out), windowLit(factor, rnd), lampLit(factor, rnd), lampFlicker(t, rnd).
 
 `src/traffic/graph.js` — buildGraph() -> { nodes, edges, getNext, centres, pos, edgePoints, approachAxis }.
@@ -48,10 +52,10 @@
 
 1. createScene, createCamera, createRenderer (exposure 0.5), setupEnvironment(0.6), createSky(scene, camera) → skyState; createControls.
 2. createLights() → lights; add sun/moon/hemi; sun shadow settings (4096 map, bias -0.0002, normalBias 0.5, radius 3).
-3. createGround() (receive), createRoads() (receive), createBuildings() (cast+receive), createStreetlights() (cast+receive), createTrees(), createParks(), createShops(), createMarketStalls() — all scene.add. Fog Fog(COLOUR.fog, 1200, 2400).
+3. createGround() (receive), createRoads() (receive), createBuildings() (cast+receive), createStreetlights() (cast+receive), createTrees(), createParks(), createShops(), createMarketStalls(), createPeople() — all scene.add. Fog Fog(COLOUR.fog, 1200, 2400).
 4. UI panel + debug panel appended; canvas appended.
 5. Cars/signals: buildGraph() → graph; unique intersections from turn edges; buildSignals(uniq) → signals; createCars({ signals }) → cars.
-6. animate() each frame: advance(dt) → applyHour() (updateLights, updateSky, environmentIntensity, nightFactors, buildings.setNight, streetlights.setNight, shops.setOpen) → updatePanel → streetlights.userData.setSignalStates(signalGetter) — lenses follow the MOTION clock every frame, signalGetter = (i, axis) => signals.getSignal(i, axis) → debug.tick / trafficDebug.update(signals) → controls.update → ground.userData.update(MOTION.elapsed) → cars.userData.update(DELTA.motion) → renderer.render.
+6. animate() each frame: advance(dt) → applyHour() (updateLights, updateSky, environmentIntensity, nightFactors, buildings.setNight, streetlights.setNight, shops.setOpen) → updatePanel → streetlights.userData.setSignalStates(signalGetter) — lenses follow the MOTION clock every frame, signalGetter = (i, axis) => signals.getSignal(i, axis) → debug.tick / trafficDebug.update(signals) → controls.update → ground.userData.update(MOTION.elapsed) → cars.userData.update(DELTA.motion) → people.userData.update(DELTA.motion) → renderer.render.
 7. handleResize(camera, renderer); applyHour() once before the loop.
 
 ## Node fields and intersection index
@@ -64,7 +68,7 @@ Traffic light lenses: streetlights.userData.setSignalStates(getSignal) is called
 
 ## Done steps
 
-Done: 1a signals + debug discs → 4b part 2 cars obey signals and don't gridlock. Next: 4c people.
+Done: 1a signals + debug discs → 4b part 2 cars obey signals and don't gridlock → 4c people walking sidewalk loops around R/C/D/I blocks. Next: 5a part 1.
 
 ## Rules
 
