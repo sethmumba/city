@@ -18,11 +18,13 @@ const LIT_PROB = { R: 0.15, C: 0.35, D: 0.5, I: 0.1 };
 
 // archetypes per district: [footprint, height, wallColour, litProb key]
 // All footprints square and <= 24 so every face is s x h and windows never stretch.
+// Wall colours only: brick/cream/terracotta/sand for residential, muted variety
+// elsewhere. Window glass stays dark (set in makeWindowCanvases).
 const ARCHETYPES = {
   R: [[16, 10, 0x8c6b5e], [20, 14, 0xd9d4c4]], // brick, cream; heights 7-14
-  C: [[22, 18, 0x8e96a2], [24, 28, 0xaaaaaa]], // blue-grey concrete, concrete; 14-30
-  D: [[18, 50, 0x6d7a8a], [20, 80, 0x7b8896], [20, 110, 0x86919e]], // 40-110
-  I: [[20, 10, 0x7e7e7e], [22, 16, 0x898989]], // 8-16
+  C: [[22, 18, 0x9fb1b9], [24, 28, 0xc4c9ce]], // muted blue-grey concrete, muted light concrete; 14-30
+  D: [[18, 50, 0x7a8895], [20, 80, 0x8a99a5], [20, 110, 0x98a7b3]], // muted blue-grey range; 40-110
+  I: [[20, 10, 0x848484], [22, 16, 0x8f8f8f]], // muted grey range; 8-16
 };
 
 // ---- CanvasTexture windows: colour map + emissive mask ---------------------
