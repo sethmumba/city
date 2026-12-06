@@ -97,7 +97,7 @@ const armCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(1.22, 6.32, 0),
 ]);
 
-const housingGeo = new THREE.CylinderGeometry(0.14, 0.09, 0.55, 4)
+const housingGeo = new THREE.CylinderGeometry(0.14, 0.09, 0.55, 3)
   .rotateZ(Math.PI / 2)   // axis along x, wide end toward the arm
   .scale(1, 0.55, 1);     // flatten into a cobra-head oval
 
@@ -118,7 +118,7 @@ const streetlightMat = new THREE.MeshStandardMaterial({
 });
 
 // Pale lens on the underside of the housing (separate mesh so it can glow).
-const lampLensGeo = new THREE.CircleGeometry(0.12, 5)
+const lampLensGeo = new THREE.CircleGeometry(0.12, 4)
   .rotateX(Math.PI / 2)   // face down
   .scale(2.2, 1, 1)
   .translate(1.45, 6.215, 0);
