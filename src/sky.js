@@ -288,7 +288,7 @@ export function updateSky(state, hour, scene, horizonOverride) {
   u.uSunVis.value = smooth(-0.3, -0.05, e);
   // Cover reduces the sky's own drifting clouds so they don't double up with
   // the dedicated cloud layer (src/weather/clouds.js).
-  u.uCover.value = Math.max(0, Math.min(1, STATE.cloudCover));
+  u.uCover.value = 0.8 - 0.55 * Math.max(0, Math.min(1, STATE.cloudCover));
   const now = typeof performance !== 'undefined' ? performance.now() * 0.001 : 0;
   u.uTime.value = now;
 

@@ -29,11 +29,13 @@ export function createDebug({ state, renderer }) {
     { key: 'cloudCover', label: 'Cloud cover', min: 0, max: 1, step: 0.1 },
     { key: 'rain', label: 'Rain', min: 0, max: 1, step: 0.1 },
     { key: 'snowfall', label: 'Snowfall', min: 0, max: 1, step: 0.1 },
-    { key: 'windSpeed', label: 'Wind speed', min: 0, max: 15, step: 1 },
+    { key: 'windSpeed', label: 'Wind speed', min: 0, max: 1, step: 0.05 },
     { key: 'wetness', label: 'Wetness', min: 0, max: 1, step: 0.1 },
     { key: 'snowDepth', label: 'Snow depth', min: 0, max: 1, step: 0.1 },
     { key: 'ice', label: 'Ice', min: 0, max: 1, step: 0.1 },
-    { key: 'riverLevel', label: 'River level', min: -1, max: 1, step: 0.1 },
+        { key: 'riverLevel', label: 'River level', min: -1, max: 1, step: 0.1 },
+    { key: 'fogDensity', label: 'Fog density', min: 0, max: 1, step: 0.05 },
+    { key: 'visibility', label: 'Visibility', min: 0, max: 1, step: 0.05 },
     { key: 'trafficDensity', label: 'Traffic', min: 0, max: 1, step: 0.1 },
     { key: 'peopleDensity', label: 'People', min: 0, max: 1, step: 0.1 },
   ];
@@ -111,13 +113,22 @@ export function createDebug({ state, renderer }) {
   ]);
 
   // Weather presets: clear / overcast / dense fog.
-  function preset(label, cloud, fog, river) {
-    const b = document.createElement('button');
+  function preset(label, cloud, fog, river, vis = 1, wind = null) {    const b = document.createElement('button');
     b.textContent = label;
     b.style.cssText = 'margin:2px 4px 0 0; padding:1px 6px; font-size:10px; cursor:pointer;';
     b.addEventListener('click', () => {
-      manual.add('cloudCover'); manual.add('fogDensity'); manual.add('riverLevel');
+            manual.add('cloudCover'); manual.add('fogDensity'); manual.add('riverLevel');
+      manual.add('visibility');
       state.cloudCover = cloud; state.fogDensity = fog; state.riverLevel = river;
+      state.visibility = vis;
+      inputs.visibility.input.value = vis;
+      inputs.visibility.valEl.textContent = vis;
+      if (wind !== null) {
+        manual.add('windSpeed');
+        state.windSpeed = wind;
+        inputs.windSpeed.input.value = wind;
+        inputs.windSpeed.valEl.textContent = wind;
+      }
       inputs.cloudCover.input.value = cloud;
       inputs.fogDensity.input.value = fog;
       inputs.riverLevel.input.value = river;
@@ -132,7 +143,7 @@ export function createDebug({ state, renderer }) {
   }
   preset('Clear', 0, 0, 0);
   preset('Overcast', 1, 0, 0);
-  preset('Dense fog', 0.6, 1, 0);
+  preset('Dense fog', 0.6, 1, 0, 0.2, 0);
 
   // Stats each frame.
   let frames = 0, lastTime = performance.now();

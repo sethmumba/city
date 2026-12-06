@@ -164,6 +164,7 @@ function applyHour() {
   const fogHorizon = updateFog(scene, horizonHex);
   if (scene.fog) scene.fog.color.copy(fogHorizon);
 
+  updateFog(scene, lightingAt(STATE.hour).horizon);
   updateSky(skyState, STATE.hour, scene, fogHorizon);
   scene.environmentIntensity = lightingAt(STATE.hour).envIntensity;
   nightFactors(STATE.hour, nightOut);

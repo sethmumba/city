@@ -12,6 +12,8 @@ const FAR_CLEAR = 2400;
 const NEAR_FOG = 20;
 const FAR_FOG = 260;
 
+const _horizon = new THREE.Color();
+const _grey = new THREE.Color(0x8a8a8a);
 let lastNear = NEAR_CLEAR;
 let lastFar = FAR_CLEAR;
 
@@ -23,24 +25,26 @@ function ease(d) {
 
 export function updateFog(scene, horizonHex) {
   const fog = scene.fog;
-  if (!fog) return;
+  if (!fog) return _horizon;
 
   const d = ease(clamp01(STATE.fogDensity));
   const targetNear = NEAR_CLEAR + (NEAR_FOG - NEAR_CLEAR) * d;
   const targetFar = FAR_CLEAR + (FAR_FOG - FAR_CLEAR) * d;
   // Slowly approach so fog doesn't snap in/out.
-  lastNear = approach(lastNear, targetNear, 0.06);
+  if (!Number.isFinite(lastNear)) lastNear = NEAR_CLEAR;
+  if (!Number.isFinite(lastFar)) lastFar = FAR_CLEAR;
+  if (!Number.isFinite(targetNear) || !Number.isFinite(targetFar)) return fog.color;  lastNear = approach(lastNear, targetNear, 0.06);
   lastFar = approach(lastFar, targetFar, 0.06);
   fog.near = lastNear;
   fog.far = lastFar;
 
   // Colour: sky horizon, blended 40% toward grey when foggy/rainy. Returned so
   // the caller can apply it (and keep the sky dome horizon in sync).
-  const horizon = new THREE.Color(horizonHex);
-  const grey = new THREE.Color(0x8a8a8a);
+  _horizon.set(horizonHex);
   const blend = 0.4 * Math.max(STATE.fogDensity, STATE.rain);
-  const fogColour = horizon.clone().lerp(grey, blend);
-  return fogColour;
+  fog.color.copy(_horizon).lerp(_grey, blend);
+  if (Math.random() < 0.01) console.log('[fog]', fog.near, fog.far, targetNear, targetFar, STATE.fogDensity);
+  return fog.color;
 }
 
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }

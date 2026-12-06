@@ -311,7 +311,7 @@ export function createStreetlights() {
   for (const k of ['r', 'a', 'g']) {
     const im = instanced(
       lensGeos[k],
-      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: true }),
       tlAll
     );
     for (let i = 0; i < tlAll.length; i++) im.setColorAt(i, tmpC.setHex(LENS[k][0]));
