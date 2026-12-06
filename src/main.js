@@ -14,6 +14,7 @@ import { createGround } from './city/ground.js';
 import { createRoads } from './city/roads.js';
 import { createBuildings } from './city/buildings.js';
 import { createStreetlights } from './city/streetlights.js';
+import { createTrees } from './city/trees.js';
 import { COLOUR, lightingAt } from './config.js';
 import { STATE, SIM, MOTION, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
@@ -71,6 +72,9 @@ scene.add(buildings);
 const streetlights = createStreetlights();
 enableShadows(streetlights, { cast: true, receive: true });
 scene.add(streetlights);
+
+const trees = createTrees();
+scene.add(trees);
 
 // Fog colour matches the horizon colour at every hour; set initially for noon.
 scene.fog = new THREE.Fog(COLOUR.fog, 1200, 2400);
