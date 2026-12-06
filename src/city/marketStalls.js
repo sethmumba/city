@@ -252,7 +252,7 @@ export function createMarketStalls() {
     if (seen.has(key)) continue;
     seen.add(key);
     if (!ok(c.x, c.z)) { rejected++; continue; }
-    if (rng() < 0.45) { rejected++; continue; } // thin them out
+    if (rng() < 0.7) { rejected++; continue; } // thin them out
     const base = new THREE.Matrix4().compose(
       new THREE.Vector3(c.x, Y, c.z),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw),

@@ -313,6 +313,7 @@ export function createShops() {
     if (colors) { colors.forEach((c, k) => im.setColorAt(k, c)); im.instanceColor.needsUpdate = true; }
     im.instanceMatrix.needsUpdate = true;
     im.castShadow = cast; im.receiveShadow = true;
+    im.frustumCulled = false;
     group.add(im);
     return im;
   };
