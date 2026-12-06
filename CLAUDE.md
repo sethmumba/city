@@ -102,3 +102,4 @@
 - Don't say something works unless seen in the browser.
 - Vite + vanilla JS + Three.js 0.163.0. Small modules under 150 lines; `main.js` only connects them.
 - Run `npm run build` before committing; never commit `node_modules` or `dist`.
+- After editing main.js, check every name used is imported, then open the browser console and confirm no errors before reporting.
