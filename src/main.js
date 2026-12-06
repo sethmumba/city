@@ -22,6 +22,7 @@ import { nightFactors } from './lighting/night.js';
 import { buildGraph } from './traffic/graph.js';
 import { buildSignals } from './traffic/signals.js';
 import { createTrafficDebug } from './traffic/debug.js';
+import { createCars } from './traffic/cars.js';
 import { CITY, COLOUR, lightingAt } from './config.js';
 import { STATE, SIM, MOTION, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
@@ -79,6 +80,10 @@ scene.add(buildings);
 const streetlights = createStreetlights();
 enableShadows(streetlights, { cast: true, receive: true });
 scene.add(streetlights);
+
+// ---- Cars (step 4b part 1) ----
+const cars = createCars();
+scene.add(cars);
 
 // ---- Lane graph + traffic signals (step 4a) ----
 const centres = [];
@@ -173,6 +178,7 @@ function animate() {
 
   controls.update();
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
+  if (cars.userData.update) cars.userData.update(DELTA.motion);
   renderer.render(scene, camera);
 }
 
