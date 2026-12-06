@@ -50,19 +50,21 @@
 2. createLights() → lights; add sun/moon/hemi; sun shadow settings (4096 map, bias -0.0002, normalBias 0.5, radius 3).
 3. createGround() (receive), createRoads() (receive), createBuildings() (cast+receive), createStreetlights() (cast+receive), createTrees(), createParks(), createShops(), createMarketStalls() — all scene.add. Fog Fog(COLOUR.fog, 1200, 2400).
 4. UI panel + debug panel appended; canvas appended.
-5. Cars/signals: buildGraph() → graph; unique intersections from turn edges; buildSignals(uniq) → signals; createCars() → cars.
-6. animate() each frame: advance(dt) → applyHour() (updateLights, updateSky, environmentIntensity, nightFactors, buildings.setNight, streetlights.setNight, shops.setOpen) → updatePanel → signals.apply(streetlights, 0) → debug.tick / trafficDebug.update(signals) → controls.update → ground.userData.update(MOTION.elapsed) → cars.userData.update(DELTA.motion) → renderer.render.
+5. Cars/signals: buildGraph() → graph; unique intersections from turn edges; buildSignals(uniq) → signals; createCars({ signals }) → cars.
+6. animate() each frame: advance(dt) → applyHour() (updateLights, updateSky, environmentIntensity, nightFactors, buildings.setNight, streetlights.setNight, shops.setOpen) → updatePanel → streetlights.userData.setSignalStates(signalGetter) — lenses follow the MOTION clock every frame, signalGetter = (i, axis) => signals.getSignal(i, axis) → debug.tick / trafficDebug.update(signals) → controls.update → ground.userData.update(MOTION.elapsed) → cars.userData.update(DELTA.motion) → renderer.render.
 7. handleResize(camera, renderer); applyHour() once before the loop.
 
 ## Node fields and intersection index
 
 graph.js node: { id, c, d, type, x, z } — id `"${type}_${c}_${z}_${d}"`; c grid x road-centre value; d 'N'|'S'|'E'|'W'; type 'entry'|'exit'; x/z stop-line world position computed by pos() (z overwritten by the stop-line value after node creation).
 
-Entry nodes → intersection index: one shared helper `intersectionIndex(x, z)` in src/traffic/debug.js = nearestIndex(z) * centres.length + nearestIndex(x) (row j × centres + column i). debug.js uses it for stop-line discs; cars.js mirrors the same row-major index inline via centres.indexOf.
+Entry nodes → intersection index: one shared helper `intersectionIndex(x, z)` in src/traffic/debug.js = nearestIndex(z) * centres.length + nearestIndex(x) = row * (blocks + 1) + column (row-major, centres has blocks + 1 entries). debug.js uses it for stop-line discs; cars.js mirrors the same row-major index inline via centres.indexOf; signals.js keys per-intersection phase offsets by intersectionIndex(cx, cz).
+
+Traffic light lenses: streetlights.userData.setSignalStates(getSignal) is called every frame (not just ?debug); getSignal = (i, axis) => signals.getSignal(i, axis). signalFor(axis, phase) maps phases ns-green/ns-amber/ew-green/ew-amber/all-red to green|amber|red per axis.
 
 ## Done steps
 
-1a signals + debug discs → 4b part 1 cars driving the lane graph (no signals yet). Next: 4b part 2.
+Done: 1a signals + debug discs → 4b part 2 cars obey signals and don't gridlock. Next: 4c people.
 
 ## Rules
 
