@@ -19,6 +19,9 @@ import { createParks } from './city/parks.js';
 import { createShops } from './city/shops.js';
 import { createMarketStalls } from './city/marketStalls.js';
 import { nightFactors } from './lighting/night.js';
+import { buildGraph } from './traffic/graph.js';
+import { buildSignals } from './traffic/signals.js';
+import { createTrafficDebug } from './traffic/debug.js';
 import { COLOUR, lightingAt } from './config.js';
 import { STATE, SIM, MOTION, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
@@ -76,6 +79,29 @@ scene.add(buildings);
 const streetlights = createStreetlights();
 enableShadows(streetlights, { cast: true, receive: true });
 scene.add(streetlights);
+
+// ---- Lane graph + traffic signals (step 4a) ----
+const centres = [];
+for (let i = 0; i <= CITY.blocks; i++) centres.push(CITY.roadCentre(i));
+const graph = buildGraph();
+const intersections = graph.edges
+  .filter((e) => e.type === 'turn')
+  .map((e) => ({ cx: e.cx, cz: e.cz, i: centres.indexOf(e.cx), j: centres.indexOf(e.cz) }));
+// unique intersections
+const seen = new Set();
+const uniq = intersections.filter((x) => {
+  const k = `${x.cx},${x.cz}`;
+  if (seen.has(k)) return false;
+  seen.add(k);
+  return true;
+});
+const signals = buildSignals(uniq);
+
+// Debug view of the lane graph (?debug in URL).
+let trafficDebug;
+if (location.search.includes('debug')) {
+  trafficDebug = createTrafficDebug(graph, signals, streetlights, scene);
+}
 
 const trees = createTrees();
 scene.add(trees);
@@ -143,6 +169,7 @@ function animate() {
   applyHour();
   updatePanel();
   if (debug) debug.tick();
+  if (trafficDebug) trafficDebug.update();
 
   controls.update();
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
