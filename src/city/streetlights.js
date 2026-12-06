@@ -1,14 +1,20 @@
-// Step 3b part 1 (revised models): streetlights and traffic light posts.
-// All instanced, no instance scaling. Each model is merged into a single
-// geometry (vertex colours distinguish the parts) and drawn with one
-// InstancedMesh. Pole positions are unchanged from part 1.
+// Step 3b part 1 (realism pass): streetlights and traffic light posts.
+// Same placement as before: pole positions, orientations and the lane
+// verification are untouched; all instanced, no instance scaling.
 //
-// Streetlight: pole r0.09 h6 #6b7076; arm r0.05 len1.2 at the top pointing
-// toward the road centre at right angles to the kerb; lamp head 0.5x0.15x0.25
-// at the arm's end, pale #f2ead0 underside.
-// Traffic light: pole r0.08 h3.5 #3f444a; head box 0.35x1.0x0.3 on top;
-// three discs r0.11 on one face (red top, amber middle, green bottom) facing
-// the approaching cars. All dim, no switching or glow.
+// What changed:
+//  - Streetlight: tapered 12-sided pole, base flange + plinth, access door,
+//    collar, a curved (tube) arm, an oval cobra-head housing, and a separate
+//    pale lens on the underside.
+//  - Traffic light: tapered pole with base collar, head with top lip, black
+//    backplate, three half-tube visors, and domed-ish lens discs.
+//  - Lenses are separate instanced meshes with their own emissive materials, so
+//    they can glow later. Everything is OFF by default (dim, like before).
+//  - Hooks (optional):
+//      group.userData.setNight(t)        // 0..1, streetlight lenses glow
+//      group.userData.setSignals(state)  // 'ns-green' | 'ns-amber' | 'ew-green'
+//                                        // | 'ew-amber' | 'all-red' | 'off'
+//    Signals are split by axis, so N-S and E-W approaches get opposite phases.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -27,11 +33,20 @@ const along = [];
 for (let p = start; p <= CITY.halfCity - 24; p += 32) along.push(p); // -368 .. 368
 
 const POLE_COLOUR = 0x6b7076;
+const POLE_DARK = 0x5a5f65;
+const HOUSING_COLOUR = 0x565b61;
+const DOOR_COLOUR = 0x585d63;
 const LAMP_COLOUR = 0xf2ead0;
 const POST_COLOUR = 0x3f444a;
+const HEAD_COLOUR = 0x2f3338;
+const BACKPLATE_COLOUR = 0x1b1d20;
 const DIM_RED = 0x3b0f0f;
 const DIM_AMBER = 0x3b2600;
 const DIM_GREEN = 0x0f3b0f;
+const LIT_RED = 0xff2a1a;
+const LIT_AMBER = 0xffa000;
+const LIT_GREEN = 0x20ff60;
+const LIT_LAMP = 0xffd9a0;
 
 const trans = new THREE.Matrix4();
 const rotY = new THREE.Matrix4();
@@ -48,10 +63,10 @@ const centres = [];
 for (let i = 0; i <= CITY.blocks; i++) centres.push(CITY.roadCentre(i));
 const isCentre = new Set(centres);
 
-// Build a sub-geometry transformed by `matrix`, all vertices coloured `hex`.
-function part(geometry, mat, hex) {
+// Translate a geometry and colour every vertex `hex` (vertex colours distinguish parts).
+function part(geometry, hex, x = 0, y = 0, z = 0) {
   geometry = geometry.clone();
-  geometry.applyMatrix4(mat);
+  geometry.translate(x, y, z);
   const count = geometry.attributes.position.count;
   const colors = new Float32Array(count * 3);
   const c = new THREE.Color(hex);
@@ -74,64 +89,76 @@ function inLane(x, z) {
 }
 
 // ---- Canonical streetlight geometry (pole base at origin, arm points +x) ----
-const slPole = part(
-  new THREE.CylinderGeometry(0.09, 0.09, 6, 8),
-  new THREE.Matrix4().makeTranslation(0, 3, 0),
-  POLE_COLOUR
-);
-const slArm = part(
-  new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8),
-  new THREE.Matrix4()
-    .makeTranslation(0.6, 6, 0)
-    .multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)),
-  POLE_COLOUR
-);
-const slLamp = part(
-  new THREE.BoxGeometry(0.5, 0.15, 0.25),
-  new THREE.Matrix4().makeTranslation(1.45, 6, 0),
-  LAMP_COLOUR
-);
+const armCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 5.75, 0),
+  new THREE.Vector3(0.15, 6.12, 0),
+  new THREE.Vector3(0.5, 6.3, 0),
+  new THREE.Vector3(1.0, 6.33, 0),
+  new THREE.Vector3(1.22, 6.32, 0),
+]);
+
+const housingGeo = new THREE.CylinderGeometry(0.14, 0.09, 0.55, 14)
+  .rotateZ(Math.PI / 2)   // axis along x, wide end toward the arm
+  .scale(1, 0.55, 1);     // flatten into a cobra-head oval
+
 const streetlightGeo = mergeGeometries([
-  slPole, slArm, slLamp,
+  part(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), POLE_DARK, 0, 0.025, 0),   // flange
+  part(new THREE.CylinderGeometry(0.15, 0.17, 0.45, 12), POLE_DARK, 0, 0.275, 0), // plinth
+  part(new THREE.CylinderGeometry(0.065, 0.105, 5.5, 12), POLE_COLOUR, 0, 3.25, 0), // tapered pole
+  part(new THREE.BoxGeometry(0.14, 0.5, 0.03), DOOR_COLOUR, 0, 1.3, 0.105),        // access door
+  part(new THREE.CylinderGeometry(0.08, 0.08, 0.2, 12), POLE_COLOUR, 0, 5.85, 0),  // collar
+  part(new THREE.TubeGeometry(armCurve, 20, 0.045, 8, false), POLE_COLOUR),        // curved arm
+  part(housingGeo, HOUSING_COLOUR, 1.45, 6.3, 0),                                 // housing
 ]);
 const streetlightMat = new THREE.MeshStandardMaterial({
   vertexColors: true,
   color: 0xffffff,
+  roughness: 0.5,
+  metalness: 0.35,
 });
 
+// Pale lens on the underside of the housing (separate mesh so it can glow).
+const lampLensGeo = new THREE.CircleGeometry(0.12, 20)
+  .rotateX(Math.PI / 2)   // face down
+  .scale(2.2, 1, 1)
+  .translate(1.45, 6.215, 0);
+
 // ---- Canonical traffic light geometry (pole base at origin, disc face +z) ----
-const tlPole = part(
-  new THREE.CylinderGeometry(0.08, 0.08, 3.5, 8),
-  new THREE.Matrix4().makeTranslation(0, 1.75, 0),
-  POST_COLOUR
-);
-const tlHead = part(
-  new THREE.BoxGeometry(0.35, 1.0, 0.3),
-  new THREE.Matrix4().makeTranslation(0, 4, 0),
-  POST_COLOUR
-);
-const tlDiscR = part(
-  new THREE.CircleGeometry(0.11, 32),
-  new THREE.Matrix4().makeTranslation(0, 0.33, 0.15),
-  DIM_RED
-);
-const tlDiscA = part(
-  new THREE.CircleGeometry(0.11, 32),
-  new THREE.Matrix4().makeTranslation(0, 0, 0.15),
-  DIM_AMBER
-);
-const tlDiscG = part(
-  new THREE.CircleGeometry(0.11, 32),
-  new THREE.Matrix4().makeTranslation(0, -0.33, 0.15),
-  DIM_GREEN
-);
+const DISC_Y = [0.33, 0, -0.33]; // red, amber, green relative to head centre (y = 4)
+const HEAD_Y = 4;
+
+const visorGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.18, 16, 1, true, Math.PI / 2, Math.PI)
+  .rotateX(Math.PI / 2); // axis along z, open side down
+
 const trafficLightGeo = mergeGeometries([
-  tlPole, tlHead, tlDiscR, tlDiscA, tlDiscG,
+  part(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12), POST_COLOUR, 0, 0.02, 0),   // flange
+  part(new THREE.CylinderGeometry(0.11, 0.12, 0.35, 12), POST_COLOUR, 0, 0.215, 0),  // collar
+  part(new THREE.CylinderGeometry(0.065, 0.085, 3.5, 12), POST_COLOUR, 0, 1.75, 0),  // tapered pole
+  part(new THREE.BoxGeometry(0.35, 1.0, 0.3), HEAD_COLOUR, 0, HEAD_Y, 0),            // head
+  part(new THREE.BoxGeometry(0.38, 0.04, 0.33), HEAD_COLOUR, 0, HEAD_Y + 0.52, 0),   // top lip
+  part(new THREE.BoxGeometry(0.55, 1.25, 0.025), BACKPLATE_COLOUR, 0, HEAD_Y, -0.1625), // backplate
+  ...DISC_Y.map((dy) => part(visorGeo, HEAD_COLOUR, 0, HEAD_Y + dy, 0.24)),            // visors
 ]);
 const trafficLightMat = new THREE.MeshStandardMaterial({
   vertexColors: true,
   color: 0xffffff,
+  roughness: 0.6,
+  metalness: 0.3,
+  side: THREE.DoubleSide, // visors are open half-tubes
 });
+
+// One lens geometry per signal colour (disc face at z = 0.15).
+const lensGeo = (dy) =>
+  new THREE.CylinderGeometry(0.105, 0.105, 0.04, 20)
+    .rotateX(Math.PI / 2)
+    .translate(0, HEAD_Y + dy, 0.15);
+const lensGeos = { r: lensGeo(DISC_Y[0]), a: lensGeo(DISC_Y[1]), g: lensGeo(DISC_Y[2]) };
+
+function lensMaterial(dim, lit) {
+  return new THREE.MeshStandardMaterial({
+    color: dim, emissive: lit, emissiveIntensity: 0, roughness: 0.25, metalness: 0,
+  });
+}
 
 // Instance matrix: base at (x, SIDEWALK_Y, z), rotated about Y only so the
 // model's canonical forward axis points in direction (dx, dz). No scaling.
@@ -145,13 +172,24 @@ function instanceMatrix(x, z, dx, dz, forward) {
   return matrix.clone();
 }
 
+function instanced(geo, mat, matrices) {
+  const im = new THREE.InstancedMesh(geo, mat, matrices.length);
+  for (let i = 0; i < matrices.length; i++) im.setMatrixAt(i, matrices[i]);
+  im.count = matrices.length;
+  im.instanceMatrix.needsUpdate = true;
+  im.frustumCulled = false; // instances span the whole city
+  im.receiveShadow = true;
+  return im;
+}
+
 export function createStreetlights() {
   const group = new THREE.Group();
   group.name = 'streetlights';
 
   const slMatrices = [];
   const slPoints = [];
-  const tlMatrices = [];
+  const tlNS = []; // traffic lights for north/south approaches (cars travel along z)
+  const tlEW = []; // traffic lights for west/east approaches (cars travel along x)
   const tlPoints = [];
 
   // ---- Streetlights on N-S roads (both sidewalks) ----
@@ -190,37 +228,64 @@ export function createStreetlights() {
       // North approach: heading south, left side = east -> NE corner, face north (-z).
       if (isCentre.has(cz - pitch)) {
         tlPoints.push({ x: cx + 6.5, z: cz - 6.5 });
-        tlMatrices.push(instanceMatrix(cx + 6.5, cz - 6.5, 0, -1, 'z'));
+        tlNS.push(instanceMatrix(cx + 6.5, cz - 6.5, 0, -1, 'z'));
       }
       // South approach: heading north, left side = west -> SW corner, face south (+z).
       if (isCentre.has(cz + pitch)) {
         tlPoints.push({ x: cx - 6.5, z: cz + 6.5 });
-        tlMatrices.push(instanceMatrix(cx - 6.5, cz + 6.5, 0, +1, 'z'));
+        tlNS.push(instanceMatrix(cx - 6.5, cz + 6.5, 0, +1, 'z'));
       }
       // West approach: heading east, left side = north -> NW corner, face west (-x).
       if (isCentre.has(cx - pitch)) {
         tlPoints.push({ x: cx - 6.5, z: cz - 6.5 });
-        tlMatrices.push(instanceMatrix(cx - 6.5, cz - 6.5, -1, 0, 'z'));
+        tlEW.push(instanceMatrix(cx - 6.5, cz - 6.5, -1, 0, 'z'));
       }
       // East approach: heading west, left side = south -> SE corner, face east (+x).
       if (isCentre.has(cx + pitch)) {
         tlPoints.push({ x: cx + 6.5, z: cz + 6.5 });
-        tlMatrices.push(instanceMatrix(cx + 6.5, cz + 6.5, +1, 0, 'z'));
+        tlEW.push(instanceMatrix(cx + 6.5, cz + 6.5, +1, 0, 'z'));
       }
     }
   }
 
-  // ---- Instanced meshes: one geometry per model ----
-  const sl = new THREE.InstancedMesh(streetlightGeo, streetlightMat, slMatrices.length);
-  const tl = new THREE.InstancedMesh(trafficLightGeo, trafficLightMat, tlMatrices.length);
-  for (let i = 0; i < slMatrices.length; i++) sl.setMatrixAt(i, slMatrices[i]);
-  for (let i = 0; i < tlMatrices.length; i++) tl.setMatrixAt(i, tlMatrices[i]);
-  sl.count = slMatrices.length;
-  tl.count = tlMatrices.length;
-  sl.frustumCulled = false;
-  tl.frustumCulled = false;
+  // ---- Instanced meshes ----
+  const lampLensMat = lensMaterial(LAMP_COLOUR, LIT_LAMP);
+  const signalMats = {
+    ns: { r: lensMaterial(DIM_RED, LIT_RED), a: lensMaterial(DIM_AMBER, LIT_AMBER), g: lensMaterial(DIM_GREEN, LIT_GREEN) },
+    ew: { r: lensMaterial(DIM_RED, LIT_RED), a: lensMaterial(DIM_AMBER, LIT_AMBER), g: lensMaterial(DIM_GREEN, LIT_GREEN) },
+  };
+
+  group.add(instanced(streetlightGeo, streetlightMat, slMatrices));
+  group.add(instanced(lampLensGeo, lampLensMat, slMatrices));
+  group.add(instanced(trafficLightGeo, trafficLightMat, [...tlNS, ...tlEW]));
+  for (const k of ['r', 'a', 'g']) {
+    group.add(instanced(lensGeos[k], signalMats.ns[k], tlNS));
+    group.add(instanced(lensGeos[k], signalMats.ew[k], tlEW));
+  }
+
   streetlightCount = slMatrices.length;
-  trafficLightCount = tlMatrices.length;
+  trafficLightCount = tlNS.length + tlEW.length;
+
+  // ---- Optional hooks ----
+  group.userData.setNight = (t) => {
+    lampLensMat.emissiveIntensity = t * 3;
+  };
+  group.userData.setSignals = (state) => {
+    const ON = 2.5;
+    const set = (axis, r, a, g) => {
+      signalMats[axis].r.emissiveIntensity = r ? ON : 0;
+      signalMats[axis].a.emissiveIntensity = a ? ON : 0;
+      signalMats[axis].g.emissiveIntensity = g ? ON : 0;
+    };
+    switch (state) {
+      case 'ns-green': set('ns', 0, 0, 1); set('ew', 1, 0, 0); break;
+      case 'ns-amber': set('ns', 0, 1, 0); set('ew', 1, 0, 0); break;
+      case 'ew-green': set('ew', 0, 0, 1); set('ns', 1, 0, 0); break;
+      case 'ew-amber': set('ew', 0, 1, 0); set('ns', 1, 0, 0); break;
+      case 'all-red': set('ns', 1, 0, 0); set('ew', 1, 0, 0); break;
+      default: set('ns', 0, 0, 0); set('ew', 0, 0, 0);
+    }
+  };
 
   // ---- Verification: no pole/post inside a lane ----
   for (const p of slPoints) {
@@ -229,9 +294,6 @@ export function createStreetlights() {
   for (const p of tlPoints) {
     if (inLane(p.x, p.z)) laneViolations++;
   }
-
-  group.add(sl);
-  group.add(tl);
 
   console.log('[streetlights]',
     'streetlights:', streetlightCount,

@@ -1,15 +1,21 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-import { createScene, createCamera, createRenderer, createControls } from './scene.js';
+import {
+  createScene,
+  createCamera,
+  createRenderer,
+  createControls,
+  setupEnvironment,
+  handleResize,
+} from './scene.js';
 import { createLights, updateLights } from './lights.js';
 import { createSky, updateSky } from './sky.js';
 import { createGround } from './city/ground.js';
 import { createRoads } from './city/roads.js';
 import { createBuildings } from './city/buildings.js';
 import { createStreetlights } from './city/streetlights.js';
-import { COLOUR } from './config.js';
-import { STATE, SIM, advance, setSpeed } from './state/index.js';
+import { COLOUR, lightingAt } from './config.js';
+import { STATE, SIM, MOTION, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
 import { createDebug } from './ui/debug.js';
 
@@ -17,12 +23,15 @@ const scene = createScene();
 const camera = createCamera();
 const renderer = createRenderer();
 
-// Step 1b: ACES tone mapping, correct colour space, exposure 0.5.
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+// scene.js already sets sRGB output, ACES tone mapping and soft shadow maps.
+// Exposure is tuned here to match the light intensities in config.js.
 renderer.toneMappingExposure = 0.5;
 
-// Sky (gradient dome driven by the sim hour, step 1c).
+// Image-based lighting: realistic ambient light and reflections on PBR materials.
+// Its strength follows the time of day (see applyHour).
+setupEnvironment(scene, renderer, 0.6);
+
+// Sky (gradient dome driven by the sim hour).
 const skyState = createSky(scene, camera);
 
 const controls = createControls(camera, renderer.domElement);
@@ -30,29 +39,50 @@ const controls = createControls(camera, renderer.domElement);
 const lights = createLights();
 scene.add(lights.sun, lights.moon, lights.hemi);
 
+// Make sure the main lights cast real shadows (lights.js can also set this).
+lights.sun.castShadow = true;
+lights.sun.shadow.mapSize.set(4096, 4096);
+lights.sun.shadow.bias = -0.0002;
+lights.sun.shadow.normalBias = 0.5;
+lights.sun.shadow.radius = 3;
+
+// Helper: flag every mesh in a group for shadows.
+function enableShadows(group, { cast, receive }) {
+  group.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = cast;
+      o.receiveShadow = receive;
+    }
+  });
+}
+
 const ground = createGround();
+enableShadows(ground, { cast: false, receive: true });
 scene.add(ground);
 
 const roads = createRoads();
+enableShadows(roads, { cast: false, receive: true });
 scene.add(roads);
 
 const buildings = createBuildings();
+enableShadows(buildings, { cast: true, receive: true });
 scene.add(buildings);
 
 const streetlights = createStreetlights();
+enableShadows(streetlights, { cast: true, receive: true });
 scene.add(streetlights);
 
 // Fog colour matches the horizon colour at every hour; set initially for noon.
 scene.fog = new THREE.Fog(COLOUR.fog, 1200, 2400);
 
-// ---- UI panel (step 2) ----
+// ---- UI panel ----
 const { panel, update: updatePanel } = createPanel({
   state: STATE,
   setSpeed,
 });
 document.body.appendChild(panel);
 
-// ---- Debug panel (?debug in URL, step 2) ----
+// ---- Debug panel (?debug in URL) ----
 const debug = createDebug({ state: STATE, renderer });
 if (debug) {
   document.body.appendChild(debug.panel);
@@ -64,27 +94,23 @@ document.body.appendChild(renderer.domElement);
 function applyHour() {
   updateLights(lights, STATE.hour);
   updateSky(skyState, STATE.hour, scene);
+  scene.environmentIntensity = lightingAt(STATE.hour).envIntensity;
 }
 
 applyHour();
 
-function resize() {
-  const w = innerWidth;
-  const h = innerHeight;
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  renderer.setSize(w, h);
-}
-window.addEventListener('resize', resize);
+// Keeps camera and renderer in sync with the window (also caps pixel ratio).
+handleResize(camera, renderer);
 
 // Two clocks: sim clock (1 day = 6 real min at 1x) drives time/weather;
 // motion clock (real seconds) drives animation. 0x pauses both.
-// Clamp delta time to 0.1 s.
+const MAX_DT = 0.1;
 let last = performance.now();
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();
-  const dt = (now - last) / 1000;
+  // Clamp delta time so a background tab or a hitch doesn't make the sim jump.
+  const dt = Math.min((now - last) / 1000, MAX_DT);
   last = now;
 
   advance(dt);
@@ -93,6 +119,7 @@ function animate() {
   if (debug) debug.tick();
 
   controls.update();
+  if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   renderer.render(scene, camera);
 }
 
