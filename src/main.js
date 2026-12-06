@@ -7,6 +7,7 @@ import { createSky, updateSky } from './sky.js';
 import { createGround } from './city/ground.js';
 import { createRoads } from './city/roads.js';
 import { createBuildings } from './city/buildings.js';
+import { createStreetlights } from './city/streetlights.js';
 import { COLOUR } from './config.js';
 import { STATE, SIM, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
@@ -37,6 +38,9 @@ scene.add(roads);
 
 const buildings = createBuildings();
 scene.add(buildings);
+
+const streetlights = createStreetlights();
+scene.add(streetlights);
 
 // Fog colour matches the horizon colour at every hour; set initially for noon.
 scene.fog = new THREE.Fog(COLOUR.fog, 900, 1800);
