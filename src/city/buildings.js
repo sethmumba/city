@@ -18,18 +18,24 @@ const LIT_PROB = { R: 0.15, C: 0.35, D: 0.5, I: 0.1 };
 
 // archetypes per district: [footprint, height, wallColour, litProb key]
 // All footprints square and <= 24 so every face is s x h and windows never stretch.
-// Wall colours only: brick/cream/terracotta/sand for residential, muted variety
-// elsewhere. Window glass stays dark (set in makeWindowCanvases).
+// Wall colours only: brick/cream for residential, muted variety elsewhere.
+// Window glass stays dark (set in makeWindowCanvases).
 const ARCHETYPES = {
-  R: [[16, 10, 0x8c6b5e], [20, 14, 0xd9d4c4]], // brick, cream; heights 7-14
+  R: [[16, 10, 0xa65f48], [20, 14, 0xd9cba8]], // brick #a65f48, cream #d9cba8; heights 7-14
   C: [[22, 18, 0x9fb1b9], [24, 28, 0xc4c9ce]], // muted blue-grey concrete, muted light concrete; 14-30
   D: [[18, 50, 0x7a8895], [20, 80, 0x8a99a5], [20, 110, 0x98a7b3]], // muted blue-grey range; 40-110
   I: [[20, 10, 0x848484], [22, 16, 0x8f8f8f]], // muted grey range; 8-16
 };
 
 // ---- CanvasTexture windows: colour map + emissive mask ---------------------
+// Each cell: wall colour background with one centred glass rect. coverage =
+// glass area fraction of the cell (residential ~40%, downtown mostly glass).
+// Glass rect stays dark blue-grey; emissive mask (lit windows) stays off
+// until step 3c.
 
-function makeWindowCanvases(s, h, rows, cols, litProb) {
+const GLASS_COVERAGE = { R: 0.4, C: 0.6, D: 0.85, I: 0.5 };
+
+function makeWindowCanvases(s, h, rows, cols, wallColour, coverage, litProb) {
   const size = 256;
   const colour = document.createElement('canvas');
   const emissive = document.createElement('canvas');
@@ -38,16 +44,17 @@ function makeWindowCanvases(s, h, rows, cols, litProb) {
   const cx = colour.getContext('2d');
   const ex = emissive.getContext('2d');
 
-  cx.clearRect(0, 0, size, size);
+  const wall = '#' + wallColour.toString(16).padStart(6, '0');
+  cx.fillStyle = wall;
+  cx.fillRect(0, 0, size, size);
   ex.fillStyle = '#000';
   ex.fillRect(0, 0, size, size);
 
-  const frame = '#3a3a3a';
   const glass = '#2a3a4a';
   const px = size / cols;
   const py = size / rows;
 
-  cx.strokeStyle = frame;
+  cx.strokeStyle = '#3a3a3a';
   cx.lineWidth = 4;
 
   for (let r = 0; r < rows; r++) {
@@ -55,14 +62,15 @@ function makeWindowCanvases(s, h, rows, cols, litProb) {
       const lit = rand() < litProb;
       const x = c * px;
       const y = r * py;
-      const pad = 4;
-      const w = px - 2 * pad;
-      const hh = py - 2 * pad;
+      const gw = px * Math.sqrt(coverage);
+      const gh = py * Math.sqrt(coverage);
+      const gx = x + (px - gw) / 2;
+      const gy = y + (py - gh) / 2;
       cx.fillStyle = glass;
-      cx.fillRect(x + pad, y + pad, w, hh);
+      cx.fillRect(gx, gy, gw, gh);
       if (lit) {
         ex.fillStyle = '#ffffff';
-        ex.fillRect(x + pad, y + pad, w, hh);
+        ex.fillRect(gx, gy, gw, gh);
       }
     }
   }
@@ -83,6 +91,8 @@ function makeWindowCanvases(s, h, rows, cols, litProb) {
 
   const colourTex = new THREE.CanvasTexture(colour);
   const emissiveTex = new THREE.CanvasTexture(emissive);
+  colourTex.colorSpace = THREE.SRGBColorSpace;
+  emissiveTex.colorSpace = THREE.SRGBColorSpace;
   colourTex.needsUpdate = true;
   emissiveTex.needsUpdate = true;
   return { colourTex, emissiveTex };
@@ -172,10 +182,12 @@ export function createBuildings() {
     const rows = windowCounts(h);
     const cols = Math.max(2, Math.round(s / 3));
     const litProb = LIT_PROB[district];
-    const { colourTex, emissiveTex } = makeWindowCanvases(s, h, rows, cols, litProb);
+    const coverage = GLASS_COVERAGE[district];
+    const { colourTex, emissiveTex } = makeWindowCanvases(s, h, rows, cols, wallColour, coverage, litProb);
 
     const wallMat = new THREE.MeshStandardMaterial({ color: wallColour });
     const winMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, // do not darken the facade texture
       map: colourTex,
       emissiveMap: emissiveTex,
       emissive: 0xffffff,
