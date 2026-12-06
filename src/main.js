@@ -18,6 +18,7 @@ import { createTrees } from './city/trees.js';
 import { createParks } from './city/parks.js';
 import { createShops } from './city/shops.js';
 import { createMarketStalls } from './city/marketStalls.js';
+import { createPeople } from './agents/people.js';
 import { nightFactors } from './lighting/night.js';
 import { buildGraph } from './traffic/graph.js';
 import { buildSignals } from './traffic/signals.js';
@@ -123,6 +124,10 @@ scene.add(shops);
 const stalls = createMarketStalls();
 scene.add(stalls);
 
+// ---- People (step 4c) ----
+const people = createPeople();
+scene.add(people);
+
 // Fog colour matches the horizon colour at every hour; set initially for noon.
 scene.fog = new THREE.Fog(COLOUR.fog, 1200, 2400);
 
@@ -155,6 +160,7 @@ function applyHour() {
   const h = STATE.hour;
   const open = (h >= 7 && h < 20) ? 1 : 0;
   shops.userData.setOpen(open, nightOut.windowFactor);
+  people.userData.setDensity(STATE.peopleDensity);
 }
 
 applyHour();
@@ -185,6 +191,7 @@ function animate() {
   controls.update();
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   if (cars.userData.update) cars.userData.update(DELTA.motion);
+  if (people.userData.update) people.userData.update(DELTA.motion);
   renderer.render(scene, camera);
 }
 
