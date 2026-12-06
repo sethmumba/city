@@ -15,10 +15,16 @@ function approachAxis(dir) {
   return dir === 'N' || dir === 'S' ? 'ns' : 'ew';
 }
 
-function intersectionIndex(cx, cz) {
-  const i = centres.indexOf(cx);
-  const j = centres.indexOf(cz);
-  return j * BLOCKS + i;
+function nearestIndex(v) {
+  let best = 0;
+  for (let k = 1; k < centres.length; k++) {
+    if (Math.abs(centres[k] - v) < Math.abs(centres[best] - v)) best = k;
+  }
+  return best;
+}
+
+function intersectionIndex(x, z) {
+  return nearestIndex(z) * centres.length + nearestIndex(x);
 }
 
 const SIGNAL_COLOUR = {
@@ -59,12 +65,10 @@ export function createTrafficDebug(graph, signals, streetlights, scene) {
   const discGeo = new THREE.CircleGeometry(1.2, 16).rotateX(-Math.PI / 2);
   const discMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
-    vertexColors: true,
     toneMapped: false,
     fog: false,
     depthTest: false,
     transparent: true,
-    renderOrder: 10,
   });
   const discs = new THREE.InstancedMesh(discGeo, discMat, nodes.length);
   const discM = new THREE.Matrix4();
@@ -78,6 +82,7 @@ export function createTrafficDebug(graph, signals, streetlights, scene) {
   discs.instanceMatrix.needsUpdate = true;
   discs.instanceColor.needsUpdate = true;
   discs.frustumCulled = false;
+  discs.renderOrder = 10;
   scene.add(discs);
 
   const setDiscColor = (n, state) => {
@@ -88,10 +93,10 @@ export function createTrafficDebug(graph, signals, streetlights, scene) {
     update(signals) {
       // Drive the streetlight signal lenses (all lenses share one global hook).
       signals.apply(streetlights, 0);
-      for (let n = 0; n < nodes.length; n++) {
+            for (let n = 0; n < nodes.length; n++) {
         const node = nodes[n];
-        const ix = intersectionIndex(node.cx, node.cz);
-        const axis = approachAxis(node.dir);
+        const ix = intersectionIndex(node.x ?? node.c, node.z);
+        const axis = approachAxis(node.d);
         setDiscColor(n, signals.getSignal(ix, axis));
       }
       if (discs.instanceColor) discs.instanceColor.needsUpdate = true;
