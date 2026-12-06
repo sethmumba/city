@@ -102,6 +102,9 @@ const uniq = intersections.filter((x) => {
 });
 const signals = buildSignals(uniq);
 
+// Give cars the signal controller so they obey lights at stop lines.
+cars.userData.setSignals(signals);
+
 // Debug view of the lane graph (?debug in URL).
 let trafficDebug;
 if (location.search.includes('debug')) {

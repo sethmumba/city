@@ -13,6 +13,7 @@
 
 import { rand } from '../config.js';
 import { MOTION } from '../state/index.js';
+import { intersectionIndex } from './debug.js';
 
 const CYCLE = 34;
 const NS_GREEN = 12;
@@ -42,21 +43,27 @@ export function signalFor(axis, phase) {
 
 export function buildSignals(intersections) {
   // intersections: array of {cx, cz, i, j} in build order.
-  const offsets = intersections.map(() => rand() * CYCLE);
+  // Offsets are keyed by intersectionIndex(cx, cz) (shared helper from debug.js,
+  // same convention as the stop-line discs) so the map from intersection to phase
+  // is stable regardless of array position.
+  const offsets = {};
+  for (const it of intersections) {
+    offsets[intersectionIndex(it.cx, it.cz)] = rand() * CYCLE;
+  }
 
-  // Current cycle offset time (seconds) for intersection k.
-  function cycleTime(k) {
-    return (MOTION.elapsed + offsets[k]) % CYCLE;
+  // Current cycle offset time (seconds) for intersection keyed by intersectionIndex.
+  function cycleTime(key) {
+    return (MOTION.elapsed + offsets[key]) % CYCLE;
   }
 
   // Signal state at a given motion-clock time.
-  function signalAt(elapsed, k) {
-    const c = (elapsed + offsets[k]) % CYCLE;
+  function signalAt(elapsed, key) {
+    const c = (elapsed + offsets[key]) % CYCLE;
     return phaseAt(c);
   }
 
   function getSignal(i, axis) {
-    if (i < 0 || i >= intersections.length) return 'red';
+    if (i < 0 || offsets[i] === undefined) return 'red';
     return signalFor(axis, phaseAt(cycleTime(i)));
   }
 
@@ -66,9 +73,10 @@ export function buildSignals(intersections) {
 
   // Drive the streetlight group's setSignals hook with the current combined
   // phase ('ns-green', 'ew-green', ...). The hook sets both axes at once.
-  function apply(streetlights, intersectionIndex) {
+  function apply(streetlights, intersectionIndexKey) {
     if (!streetlights || !streetlights.userData || !streetlights.userData.setSignals) return;
-    streetlights.userData.setSignals(phase(intersectionIndex));
+    if (offsets[intersectionIndexKey] === undefined) return;
+    streetlights.userData.setSignals(phase(intersectionIndexKey));
   }
 
   return { offsets, getSignal, signalAt, phase, signalFor, cycle: CYCLE, apply };

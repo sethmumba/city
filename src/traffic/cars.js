@@ -28,22 +28,26 @@ import {
   sizeOf, createBodyMaterial,
 } from './carModels.js';
 import { CITY, rand } from '../config.js';
-import { STATE } from '../state/index.js';
+import { STATE, MOTION } from '../state/index.js';
 import { nightFactors } from '../lighting/night.js';
+import { intersectionIndex } from './debug.js';
 
 const MAX_CARS = 80;
 const SPAWN_MIN_GAP = 20;  // m between spawn points
 const MIN_SPEED = 8, MAX_SPEED = 12;
 
 // IDM parameters
-const A_MAX = 2.2;         // m/s^2 comfortable acceleration
+const A_MAX = 3.0;         // m/s^2 free acceleration
 const B_COMF = 3.0;        // m/s^2 comfortable braking
 const S0 = 2.0;            // m standstill gap
 const T_HEAD = 1.4;        // s time headway
-const STOP_MARGIN = 0.8;   // m before the stop line that a stopped car's nose rests
+const FRONT_STOP_GAP = 1;  // m: stopped car's front rests this far before the stop line
+const RED_BRAKE = 4;       // m/s^2 smooth decel on red / amber stop
 const TURN_SPEED = { left: 6, right: 7 };
 const MAX_STEP = 0.05;     // s per physics sub-step
 const MAX_SUBSTEPS = 8;
+const STUCK_SECONDS = 60;  // log cars standing still longer than this
+const OVERLAP_GAP = 0;     // m: negative gap between two cars = overlap
 
 const TYPES = ['car', 'van', 'bus'];
 const TYPE_CHANCE = [0.7, 0.2, 0.1];
@@ -85,6 +89,11 @@ function idm(v, v0, gap, vl) {
   return A_MAX * (free - (sStar / g) * (sStar / g));
 }
 
+// Signal state at the end of straight edge e (its stop line). Returns null if no
+// signal controls this edge, otherwise 'green' | 'amber' | 'red'. Uses the shared
+// intersectionIndex helper (same one signals.js and debug.js use) so the map from
+// stop line to intersection + axis is never duplicated.
+
 export function createCars({ signals = null } = {}) {
   const graph = buildGraph();
   const { edges, nodes, getNext, centres } = graph;
@@ -108,6 +117,13 @@ export function createCars({ signals = null } = {}) {
       if (xi >= 0 && zi >= 0) { sigIx = zi * centres.length + xi; sigAxis = graph.approachAxis(node.d); }
     }
     edgeData.set(e, { xs, zs, cum, n, total: cum[n - 1], sigIx, sigAxis });
+  }
+
+  function signalAtStopLine(e) {
+    const d = edgeData.get(e);
+    if (!signalsRef || d.sigIx < 0) return null;
+    const node = nodes[e.to];
+    return signalsRef.getSignal(d.sigIx, d.sigAxis);
   }
 
   // Point on edge e at distance dist along it (extrapolated along the end segments).
@@ -142,6 +158,52 @@ export function createCars({ signals = null } = {}) {
     const s = c.dist - back;
     if (s < 0 && c.prev) return sample(c.prev, edgeData.get(c.prev).total + s, out);
     return sample(c.edge, s, out);
+  }
+
+  // ---- verification stats ----
+  const stats = { redCrossings: 0, overlaps: 0, stuck: 0 };
+  const stuckLog = [];   // cars logged once when stuck
+  const stillSince = new Map(); // car -> MOTION.elapsed when it first went still
+
+  function getStats() { return { ...stats, stuckLog: stuckLog.slice() }; }
+
+  // Distance from the car's front bumper to the end of its current edge (stop line).
+  // c.dist is the front-bumper position along the edge (gap maths subtracts length).
+  function frontToLine(c) {
+    return edgeData.get(c.edge).total - c.dist;
+  }
+
+  // Free space (bumper gap) ahead of car c along its edge, in metres. Infinity if none ahead.
+  function freeSpaceAhead(c) {
+    let best = Infinity;
+    for (const o of cars) {
+      if (o === c || o.edge !== c.edge || o.dist <= c.dist) continue;
+      const g = o.dist - o.length - c.dist;
+      if (g < best) best = g;
+    }
+    return best;
+  }
+
+  // Free space (m) in the exit lane(s) of the intersection the car is about to enter.
+  // c.next must be a turn edge. Looks at each straight edge leaving that intersection
+  // and reports the largest clear distance from the intersection exit to the next car
+  // ahead (so the car can pick a lane with room). Infinity if no exit straight exists.
+  function exitLaneFree(c) {
+    if (!c.next || c.next.type !== 'turn') return Infinity;
+    const exits = getNext(c.next);
+    let best = 0;
+    for (const ex of exits) {
+      if (ex.type !== 'straight') continue;
+      const d = edgeData.get(ex);
+      // nearest car ahead on this exit straight, measured from its start (intersection exit)
+      let nearest = d.total;
+      for (const o of cars) {
+        if (o.edge !== ex || o.dist <= 0) continue;
+        if (o.dist < nearest) nearest = o.dist;
+      }
+      if (nearest > best) best = nearest;
+    }
+    return best;
   }
 
   // ---- per-type instanced meshes ----
@@ -199,6 +261,7 @@ export function createCars({ signals = null } = {}) {
       type, edge: e, prev: null, next: pickNext(e), dist,
       maxSpeed, speed: maxSpeed * 0.7, acc: 0, length: s.l, color: pickColor(),
       heading: null, yawRate: 0, roll: 0, pitch: 0, braking: false, x: p.x, z: p.z,
+      committed: false,
     });
     spawnPts.push(p);
     return true;
@@ -257,11 +320,41 @@ export function createCars({ signals = null } = {}) {
         if (cap && cap < c.maxSpeed) a = Math.min(a, idm(v, c.maxSpeed, toLine + S0, cap));
       }
       // traffic signal at the stop line
-      if (signalsRef && d.sigIx >= 0 && toLine > -0.3) {
-        const state = signalsRef.getSignal(d.sigIx, d.sigAxis);
-        let stop = state === 'red';
-        if (state === 'amber') stop = toLine > 0 && (v * v) / (2 * Math.max(toLine, 0.1)) <= B_COMF * 1.2;
-        if (stop) a = Math.min(a, idm(v, v0, toLine + S0 - STOP_MARGIN, 0));
+      const sig = signalsRef ? signalAtStopLine(c.edge) : null;
+      if (sig) {
+        const state = sig;
+        // Distance needed to stop at RED_BRAKE from current speed.
+        const brakeDist = (v * v) / (2 * RED_BRAKE);
+        if (state === 'red') {
+          // Never cross on red, unless already committed (too close to stop when it
+          // turned amber) - those cars finish crossing instead of slamming the brakes.
+          if (!c.committed) {
+            stop = true;
+            stopTarget = FRONT_STOP_GAP;
+          }
+        } else if (state === 'amber') {
+          // Go if we can't stop comfortably (closer than v^2/8 to the line),
+          // else stop smoothly at the line.
+          if (toLine < brakeDist) c.committed = true; // go
+          else { stop = true; stopTarget = FRONT_STOP_GAP; c.committed = false; }
+        } else { // green
+          c.committed = false;
+        }
+        if (stop && toLine > -0.3) {
+          // smooth decel at RED_BRAKE so the front rests stopTarget m before the line
+          const gapToTarget = toLine - stopTarget;
+          a = Math.min(a, idm(v, v0, gapToTarget + S0, 0));
+        }
+      }
+
+      // Anti-gridlock: only enter an intersection (turn edge) if the exit lane has
+      // at least 8 m of free space. Otherwise wait at the stop line even on green.
+      if (c.next && c.next.type === 'turn') {
+        const free = exitLaneFree(c);
+        const toTurn = d.total - c.dist; // distance to the turn entry (intersection)
+        if (free < 8 && toTurn < 12) {
+          a = Math.min(a, idm(v, v0, Math.max(0, toTurn - 1) + S0, 0));
+        }
       }
     }
     return Math.max(-9, a);
@@ -285,6 +378,8 @@ export function createCars({ signals = null } = {}) {
     for (let s = 0; s < steps; s++) {
       for (const c of cars) c.acc = accelFor(c);
       for (const c of cars) {
+        const prevEdge = c.edge;
+        const prevDist = c.dist;
         c.speed = Math.max(0, c.speed + c.acc * h);
         c.dist += c.speed * h;
         let d = edgeData.get(c.edge);
@@ -293,6 +388,13 @@ export function createCars({ signals = null } = {}) {
             console.warn('[cars] BUG: dead end reached', c.edge.id);
             c.dist = d.total; c.speed = 0;
             continue;
+          }
+          // Crossing a stop line at the end of a straight edge: check red-light running.
+          // A car that was too close to stop when the light turned red (committed) may
+          // finish crossing; that is not a violation. Only a car that enters on red counts.
+          if (prevEdge.type === 'straight') {
+            const state = signalAtStopLine(prevEdge);
+            if (state === 'red' && !c.committed) stats.redCrossings++;
           }
           c.dist -= d.total;
           c.prev = c.edge;
@@ -342,21 +444,54 @@ export function createCars({ signals = null } = {}) {
       brakeIMs[t].count = brakeN[t];
     }
 
-    // verification, a few times a second: no two cars within 3 m
+    // verification, a few times a second: overlaps (bumper gap < 0) and cars stuck > 60 s
     checkTimer += dt;
     if (checkTimer > 0.5) {
       checkTimer = 0;
-      let close = 0;
+      let close = 0, overlaps = 0;
       for (let i = 0; i < cars.length; i++) {
         for (let j = i + 1; j < cars.length; j++) {
-          if (Math.hypot(cars[i].x - cars[j].x, cars[i].z - cars[j].z) < 3) close++;
+          const dist = Math.hypot(cars[i].x - cars[j].x, cars[i].z - cars[j].z);
+          if (dist < 3) close++;
+          // Overlap: two cars on the same edge whose bumpers penetrate (negative gap).
+          // Only meaningful when both cars are fully on this edge (dist >= length);
+          // a car just entering (dist < length) still straddles the previous edge.
+          if (cars[i].edge === cars[j].edge) {
+            const a = cars[i].dist > cars[j].dist ? cars[i] : cars[j];
+            const b = a === cars[i] ? cars[j] : cars[i];
+            if (a.dist >= a.length && b.dist >= b.length) {
+              const gap = a.dist - a.length - b.dist;
+              if (gap < 0) overlaps++;
+            }
+          }
         }
       }
+      stats.overlaps = Math.max(stats.overlaps, overlaps);
       if (close > 0) console.warn('[cars] too close:', close);
+      if (overlaps > 0) console.warn('[cars] overlaps:', overlaps);
+
+      // stuck detection: cars standing still for more than STUCK_SECONDS
+      const now = MOTION.elapsed;
+      for (const c of cars) {
+        if (c.speed < 0.2) {
+          const started = stillSince.get(c);
+          const stillFor = started === undefined ? 0 : now - started;
+          if (started === undefined) stillSince.set(c, now);
+          if (stillFor > STUCK_SECONDS && !stuckLog.includes(c)) {
+            stuckLog.push(c);
+            stats.stuck++;
+            console.warn('[cars] stuck > 60s:', c.edge.id, 'dist', c.dist.toFixed(1),
+              'pos', c.x.toFixed(1), c.z.toFixed(1));
+          }
+        } else {
+          stillSince.delete(c);
+        }
+      }
     }
   };
 
   group.userData.setSignals = (s) => { signalsRef = s; };
+  group.userData.getStats = () => getStats();
 
   return group;
 }

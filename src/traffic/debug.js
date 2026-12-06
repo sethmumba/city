@@ -23,7 +23,7 @@ function nearestIndex(v) {
   return best;
 }
 
-function intersectionIndex(x, z) {
+export function intersectionIndex(x, z) {
   return nearestIndex(z) * centres.length + nearestIndex(x);
 }
 
