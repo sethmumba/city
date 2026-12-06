@@ -1,195 +1,230 @@
-// Step 3b part 1: streetlights and traffic light posts.
-// All instanced, no instance scaling. Pole height ~6 m, arm reaches at most
-// 1.5 m over the road and sits at least 5 m above it. Poles stand on the
-// sidewalk, never in a lane, crossing or building. No real lights/glow yet.
+// Step 3b part 1 (revised models): streetlights and traffic light posts.
+// All instanced, no instance scaling. Each model is merged into a single
+// geometry (vertex colours distinguish the parts) and drawn with one
+// InstancedMesh. Pole positions are unchanged from part 1.
 //
-// Streetlights: every 32 units on both sidewalks of every N-S and E-W road,
-// including the bridge sidewalks across the river.
-// Traffic lights: one post per approach at each intersection, on the left side
-// of the approaching lane (driving on the left). Only approaches whose
-// connecting road exists get a light (no lights facing missing roads).
-//
-// Logs instance counts and any lane violations (expect 0).
+// Streetlight: pole r0.09 h6 #6b7076; arm r0.05 len1.2 at the top pointing
+// toward the road centre at right angles to the kerb; lamp head 0.5x0.15x0.25
+// at the arm's end, pale #f2ead0 underside.
+// Traffic light: pole r0.08 h3.5 #3f444a; head box 0.35x1.0x0.3 on top;
+// three discs r0.11 on one face (red top, amber middle, green bottom) facing
+// the approaching cars. All dim, no switching or glow.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CITY } from '../config.js';
 
 const SIDEWALK_Y = CITY.sidewalkY; // 0.17
-const POLE_R = 0.2;
-const POLE_H = 6;
-const ARM_REACH = 1.5;
-const ARM_HEIGHT = SIDEWALK_Y + 5; // ~5.17, underside >= 5 m above road
 
-// Road cross-section (see roads.js): halfRoad 8, sidewalk width 3 at
-// cx +/- sideOff, inner edge at cx +/- 5. Pole sits 0.2 m inside that edge.
-const halfRoad = 8;
-const sideOff = halfRoad - 1.5; // 6.5
-const poleInset = 0.2;
-const poleX = halfRoad - poleInset; // 5.3, pole centre offset from road centre
+// Pole sits 0.2 m inside the sidewalk's inner edge (lane edge is cx +/- 5).
+const poleX = 8 - 0.2; // 5.3
 
 // Streetlight positions along the road: every 32 units, offset so none lands
-// on an intersection centre (which is asphalt, not sidewalk).
+// on an intersection centre (asphalt, not sidewalk).
 const along = [];
 for (let k = 0; k < 18; k++) along.push(-272 + 32 * k); // -272 .. 272
 
-const poleGeo = new THREE.CylinderGeometry(POLE_R, POLE_R, POLE_H, 8);
-const armGeo = new THREE.BoxGeometry(ARM_REACH, 0.3, 0.4);
-const postGeo = new THREE.CylinderGeometry(POLE_R, POLE_R, POLE_H, 8);
-const signalGeo = new THREE.BoxGeometry(0.35, 0.35, 0.2);
+const POLE_COLOUR = 0x6b7076;
+const LAMP_COLOUR = 0xf2ead0;
+const POST_COLOUR = 0x3f444a;
+const DIM_RED = 0x3b0f0f;
+const DIM_AMBER = 0x3b2600;
+const DIM_GREEN = 0x0f3b0f;
 
-const poleMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a });
-const armMat = new THREE.MeshStandardMaterial({ color: 0x353535 });
-const postMat = new THREE.MeshStandardMaterial({ color: 0x353535 });
-const signalMat = new THREE.MeshStandardMaterial({ color: 0x1f1f1f });
-
-const tmpPos = new THREE.Vector3();
-const tmpQuat = new THREE.Quaternion();
-const tmpEuler = new THREE.Euler();
+const trans = new THREE.Matrix4();
+const rotY = new THREE.Matrix4();
 const matrix = new THREE.Matrix4();
-const lookAt = new THREE.Vector3();
-const forward = new THREE.Vector3();
 
 let streetlightCount = 0;
 let trafficLightCount = 0;
 let laneViolations = 0;
 
-// Centres of the road grid: x and z = -288 + 96*i, i = 0..6.
 const centres = [];
 for (let i = 0; i < 7; i++) centres.push(CITY.roadCentre(i));
 const isCentre = new Set(centres);
 
-function addPole(arr, x, z, reachDirX, reachDirZ) {
-  // Pole: base on sidewalk (y = SIDEWALK_Y), centred at height POLE_H/2.
-  tmpPos.set(x, SIDEWALK_Y + POLE_H / 2, z);
-  matrix.compose(tmpPos, tmpQuat.set(0, 0, 0, 1), new THREE.Vector3(1, 1, 1));
-  arr.push(matrix.clone());
-
-  // Arm at ARM_HEIGHT, reaching reachDir units toward the road.
-  tmpPos.set(x + reachDirX * ARM_REACH / 2, ARM_HEIGHT, z + reachDirZ * ARM_REACH / 2);
-  tmpEuler.set(0, 0, 0);
-  tmpQuat.setFromEuler(tmpEuler);
-  matrix.compose(tmpPos, tmpQuat, new THREE.Vector3(1, 1, 1));
-  arr.push(matrix.clone());
+// Build a sub-geometry transformed by `matrix`, all vertices coloured `hex`.
+function part(geometry, mat, hex) {
+  geometry = geometry.clone();
+  geometry.applyMatrix4(mat);
+  const count = geometry.attributes.position.count;
+  const colors = new Float32Array(count * 3);
+  const c = new THREE.Color(hex);
+  for (let i = 0; i < colors.length; i += 3) {
+    colors[i] = c.r;
+    colors[i + 1] = c.g;
+    colors[i + 2] = c.b;
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
 }
 
-function addTrafficLight(arrPosts, arrSignals, x, z, cx, cz) {
-  tmpPos.set(x, SIDEWALK_Y + POLE_H / 2, z);
-  tmpQuat.set(0, 0, 0, 1);
-  matrix.compose(tmpPos, tmpQuat, new THREE.Vector3(1, 1, 1));
-  arrPosts.push(matrix.clone());
-
-  // Signal head at top of pole, facing the intersection centre.
-  tmpPos.set(x, SIDEWALK_Y + POLE_H + 0.2, z);
-  lookAt.set(cx - x, 0, cz - z).normalize();
-  tmpQuat.setFromUnitVectors(new THREE.Vector3(0, 0, 1), lookAt);
-  matrix.compose(tmpPos, tmpQuat, new THREE.Vector3(1, 1, 1));
-  arrSignals.push(matrix.clone());
-}
-
-// Returns true if point (x,z) lies inside any carriageway lane.
+// Returns true if (x,z) is inside any carriageway lane.
 function inLane(x, z) {
   for (const c of centres) {
-    // N-S road at c: lanes are x in (c-5, c+5) on road segments.
     if (Math.abs(x - c) < 5 && Math.abs(z) <= 296) return true;
-    // E-W road at c: lanes are z in (c-5, c+5) on road segments.
     if (Math.abs(z - c) < 5 && Math.abs(x) <= 296) return true;
   }
   return false;
+}
+
+// ---- Canonical streetlight geometry (pole base at origin, arm points +x) ----
+const slPole = part(
+  new THREE.CylinderGeometry(0.09, 0.09, 6, 8),
+  new THREE.Matrix4().makeTranslation(0, 3, 0),
+  POLE_COLOUR
+);
+const slArm = part(
+  new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8),
+  new THREE.Matrix4()
+    .makeTranslation(0.6, 6, 0)
+    .multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2)),
+  POLE_COLOUR
+);
+const slLamp = part(
+  new THREE.BoxGeometry(0.5, 0.15, 0.25),
+  new THREE.Matrix4().makeTranslation(1.45, 6, 0),
+  LAMP_COLOUR
+);
+const streetlightGeo = mergeGeometries([
+  slPole, slArm, slLamp,
+]);
+const streetlightMat = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  color: 0xffffff,
+});
+
+// ---- Canonical traffic light geometry (pole base at origin, disc face +z) ----
+const tlPole = part(
+  new THREE.CylinderGeometry(0.08, 0.08, 3.5, 8),
+  new THREE.Matrix4().makeTranslation(0, 1.75, 0),
+  POST_COLOUR
+);
+const tlHead = part(
+  new THREE.BoxGeometry(0.35, 1.0, 0.3),
+  new THREE.Matrix4().makeTranslation(0, 4, 0),
+  POST_COLOUR
+);
+const tlDiscR = part(
+  new THREE.CircleGeometry(0.11, 32),
+  new THREE.Matrix4().makeTranslation(0, 0.33, 0.15),
+  DIM_RED
+);
+const tlDiscA = part(
+  new THREE.CircleGeometry(0.11, 32),
+  new THREE.Matrix4().makeTranslation(0, 0, 0.15),
+  DIM_AMBER
+);
+const tlDiscG = part(
+  new THREE.CircleGeometry(0.11, 32),
+  new THREE.Matrix4().makeTranslation(0, -0.33, 0.15),
+  DIM_GREEN
+);
+const trafficLightGeo = mergeGeometries([
+  tlPole, tlHead, tlDiscR, tlDiscA, tlDiscG,
+]);
+const trafficLightMat = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  color: 0xffffff,
+});
+
+// Instance matrix: base at (x, SIDEWALK_Y, z), rotated about Y only so the
+// model's canonical forward axis points in direction (dx, dz). No scaling.
+// forward 'x' => streetlight arm (canonical +x). forward 'z' => traffic light
+// disc face (canonical +z).
+function instanceMatrix(x, z, dx, dz, forward) {
+  trans.makeTranslation(x, SIDEWALK_Y, z);
+  const theta = forward === 'x' ? Math.atan2(-dz, dx) : Math.atan2(dx, dz);
+  rotY.makeRotationY(theta);
+  matrix.copy(trans).multiply(rotY); // translate * rotate (column vectors)
+  return matrix;
 }
 
 export function createStreetlights() {
   const group = new THREE.Group();
   group.name = 'streetlights';
 
-  const slMats = [];      // pairs: [poleMatrix, armMatrix] per streetlight
-  const tlPostMats = [];
-  const tlSignalMats = [];
+  const slMatrices = [];
+  const slPoints = [];
+  const tlMatrices = [];
+  const tlPoints = [];
 
   // ---- Streetlights on N-S roads (both sidewalks) ----
   for (const cx of centres) {
-    // West sidewalk: pole at cx - poleX, arm reaches east (+x).
+    // West sidewalk: arm points +x (toward road centre).
     for (const z of along) {
-      addPole(slMats, cx - poleX, z, +1, 0);
+      slPoints.push({ x: cx - poleX, z });
+      slMatrices.push(instanceMatrix(cx - poleX, z, +1, 0, 'x'));
     }
-    // East sidewalk: pole at cx + poleX, arm reaches west (-x).
+    // East sidewalk: arm points -x.
     for (const z of along) {
-      addPole(slMats, cx + poleX, z, -1, 0);
+      slPoints.push({ x: cx + poleX, z });
+      slMatrices.push(instanceMatrix(cx + poleX, z, -1, 0, 'x'));
     }
   }
 
   // ---- Streetlights on E-W roads (both sidewalks) ----
   for (const cz of centres) {
-    // North sidewalk: pole at cz - poleX, arm reaches south (+z).
+    // North sidewalk: arm points +z.
     for (const x of along) {
-      addPole(slMats, x, cz - poleX, 0, +1);
+      slPoints.push({ x, z: cz - poleX });
+      slMatrices.push(instanceMatrix(x, cz - poleX, 0, +1, 'x'));
     }
-    // South sidewalk: pole at cz + poleX, arm reaches north (-z).
+    // South sidewalk: arm points -z.
     for (const x of along) {
-      addPole(slMats, x, cz + poleX, 0, -1);
+      slPoints.push({ x, z: cz + poleX });
+      slMatrices.push(instanceMatrix(x, cz + poleX, 0, -1, 'x'));
     }
   }
 
   // ---- Traffic lights: one per existing approach, left side of lane ----
-  // Corners of the intersection, on the corner sidewalk squares, outside the
-  // 16x16 intersection asphalt. Signal faces the intersection centre.
+  // Disc face points toward the cars approaching it (away from the junction
+  // along the approach road).
   for (const cx of centres) {
     for (const cz of centres) {
-      // North approach: traffic from the north heading south, left side = east.
-      // Light on the east side at the north end -> NE corner, facing south.
+      // North approach: heading south, left side = east -> NE corner, face north (-z).
       if (isCentre.has(cz - 96)) {
-        addTrafficLight(tlPostMats, tlSignalMats, cx + 6.5, cz - 6.5, cx, cz);
+        tlPoints.push({ x: cx + 6.5, z: cz - 6.5 });
+        tlMatrices.push(instanceMatrix(cx + 6.5, cz - 6.5, 0, -1, 'z'));
       }
-      // South approach: heading north, left side = west -> SW corner, facing north.
+      // South approach: heading north, left side = west -> SW corner, face south (+z).
       if (isCentre.has(cz + 96)) {
-        addTrafficLight(tlPostMats, tlSignalMats, cx - 6.5, cz + 6.5, cx, cz);
+        tlPoints.push({ x: cx - 6.5, z: cz + 6.5 });
+        tlMatrices.push(instanceMatrix(cx - 6.5, cz + 6.5, 0, +1, 'z'));
       }
-      // West approach: heading east, left side = north -> NW corner, facing east.
+      // West approach: heading east, left side = north -> NW corner, face west (-x).
       if (isCentre.has(cx - 96)) {
-        addTrafficLight(tlPostMats, tlSignalMats, cx - 6.5, cz - 6.5, cx, cz);
+        tlPoints.push({ x: cx - 6.5, z: cz - 6.5 });
+        tlMatrices.push(instanceMatrix(cx - 6.5, cz - 6.5, -1, 0, 'z'));
       }
-      // East approach: heading west, left side = south -> SE corner, facing west.
+      // East approach: heading west, left side = south -> SE corner, face east (+x).
       if (isCentre.has(cx + 96)) {
-        addTrafficLight(tlPostMats, tlSignalMats, cx + 6.5, cz + 6.5, cx, cz);
+        tlPoints.push({ x: cx + 6.5, z: cz + 6.5 });
+        tlMatrices.push(instanceMatrix(cx + 6.5, cz + 6.5, +1, 0, 'z'));
       }
     }
   }
 
-  // ---- Build InstancedMeshes ----
-  const slPoles = new THREE.InstancedMesh(poleGeo, poleMat, slMats.length / 2);
-  const slArms = new THREE.InstancedMesh(armGeo, armMat, slMats.length / 2);
-  for (let i = 0; i < slMats.length; i += 2) {
-    slPoles.setMatrixAt(i / 2, slMats[i]);
-    slArms.setMatrixAt(i / 2, slMats[i + 1]);
-  }
-  slPoles.count = slMats.length / 2;
-  slArms.count = slMats.length / 2;
-  streetlightCount = slMats.length / 2;
-
-  const tlPosts = new THREE.InstancedMesh(postGeo, postMat, tlPostMats.length);
-  const tlSignals = new THREE.InstancedMesh(signalGeo, signalMat, tlSignalMats.length);
-  for (let i = 0; i < tlPostMats.length; i++) {
-    tlPosts.setMatrixAt(i, tlPostMats[i]);
-    tlSignals.setMatrixAt(i, tlSignalMats[i]);
-  }
-  tlPosts.count = tlPostMats.length;
-  tlSignals.count = tlSignalMats.length;
-  trafficLightCount = tlPostMats.length;
+  // ---- Instanced meshes: one geometry per model ----
+  const sl = new THREE.InstancedMesh(streetlightGeo, streetlightMat, slMatrices.length);
+  const tl = new THREE.InstancedMesh(trafficLightGeo, trafficLightMat, tlMatrices.length);
+  for (let i = 0; i < slMatrices.length; i++) sl.setMatrixAt(i, slMatrices[i]);
+  for (let i = 0; i < tlMatrices.length; i++) tl.setMatrixAt(i, tlMatrices[i]);
+  sl.count = slMatrices.length;
+  tl.count = tlMatrices.length;
+  streetlightCount = slMatrices.length;
+  trafficLightCount = tlMatrices.length;
 
   // ---- Verification: no pole/post inside a lane ----
-  // Streetlight pole positions are the even entries of slMats.
-  for (let i = 0; i < slMats.length; i += 2) {
-    const m = slMats[i];
-    if (inLane(m.elements[12], m.elements[14])) laneViolations++;
+  for (const p of slPoints) {
+    if (inLane(p.x, p.z)) laneViolations++;
   }
-  for (let i = 0; i < tlPostMats.length; i++) {
-    const m = tlPostMats[i];
-    if (inLane(m.elements[12], m.elements[14])) laneViolations++;
+  for (const p of tlPoints) {
+    if (inLane(p.x, p.z)) laneViolations++;
   }
 
-  group.add(slPoles);
-  group.add(slArms);
-  group.add(tlPosts);
-  group.add(tlSignals);
+  group.add(sl);
+  group.add(tl);
 
   console.log('[streetlights]',
     'streetlights:', streetlightCount,
