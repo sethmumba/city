@@ -28,6 +28,7 @@ import { createCars } from './traffic/cars.js';
 import { CITY, COLOUR, lightingAt } from './config.js';
 import { STATE, SIM, MOTION, DELTA, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
+import { setupBackground } from './sim/background.js';
 import { createDebug } from './ui/debug.js';
 
 const scene = createScene();
@@ -174,6 +175,14 @@ handleResize(camera, renderer);
 const signalGetter = (i, axis) => signals.getSignal(i, axis);
 const MAX_DT = 0.1;
 let last = performance.now();
+setupBackground({
+  step: (d) => {
+    advance(d);
+    applyHour();
+    // If you add a weather update call in animate(), call it here too.
+  },
+  onVisible: () => { last = performance.now(); },
+});
 function animate() {
   requestAnimationFrame(animate);
   const now = performance.now();

@@ -166,7 +166,6 @@ function strike(power, isNewBolt) {
 
 export function updateWeather(dt) {
   if (!(dt > 0)) return; // paused: weather freezes
-  const k = Math.min(dt / SIM_HOUR, 2);
   simClock += k;
   const hour = ((STATE.hour % 24) + 24) % 24;
   const sun = sunFactor(hour);

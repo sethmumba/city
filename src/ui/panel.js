@@ -1,6 +1,7 @@
 // Top-left info panel: time, day, season, weather, temperature, speed.
 // Reads STATE only; never writes it. main.js creates it and appends it.
 // Panels are draggable without moving the camera (pointerdown stopPropagation).
+import { SIM } from '../state/index.js';
 export function createPanel({ state, setSpeed }) {
   const panel = document.createElement('div');
   panel.style.cssText =
@@ -25,7 +26,9 @@ export function createPanel({ state, setSpeed }) {
   const speedEl = panel.querySelector('#panel-speed');
 
   const speeds = [0, 1, 5, 20];
-  let activeSpeed = state.speed;
+  const buttons = [];
+  const getSpeed = () => SIM.speed;
+  let activeSpeed = SIM.speed;
 
   speeds.forEach((s) => {
     const b = document.createElement('button');
@@ -46,6 +49,7 @@ export function createPanel({ state, setSpeed }) {
       update();
     });
     speedEl.appendChild(b);
+    buttons.push(b);
   });
 
   function formatHour(hour) {
@@ -60,26 +64,12 @@ export function createPanel({ state, setSpeed }) {
     weatherEl.textContent =
       state.weather.charAt(0).toUpperCase() + state.weather.slice(1);
     tempEl.textContent = Math.round(state.temperature) + '°C';
-    speeds.forEach((s) => {
-      // button state handled on creation; refresh bold here
-    });
-    // Rebuild speed buttons to show active one.
-    while (speedEl.firstChild) speedEl.removeChild(speedEl.firstChild);
-    speeds.forEach((s) => {
-      const b = document.createElement('button');
-      b.textContent = s + 'x';
-      b.style.cssText =
-        'margin:1px 3px; padding:2px 6px; font-size:11px; cursor:pointer; ' +
-        'border:1px solid #999; background:#fff; border-radius:3px;';
-      if (s === state.speed) {
-        b.style.fontWeight = 'bold';
-        b.style.background = '#dbeafe';
-      }
-      b.addEventListener('click', () => {
-        setSpeed(s);
-        update();
-      });
-      speedEl.appendChild(b);
+        // Only restyle the existing buttons. Never recreate them.
+    const current = getSpeed();
+    buttons.forEach((b, idx) => {
+      const on = speeds[idx] === current;
+      b.style.fontWeight = on ? 'bold' : 'normal';
+      b.style.background = on ? '#dbeafe' : '#fff';
     });
   }
 
