@@ -28,7 +28,7 @@ const PPM = 14; // facade texture pixels per metre
 const WALL_ROUGH = 224; // 0.88 roughness
 const BRICK = 0xa65f48;
 
-const LIT_PROB = { R: 0.15, C: 0.35, D: 0.5, I: 0.1 };
+const LIT_PROB = { R: 0.25, C: 0.35, D: 0.35, I: 0.1 };
 const GLASS_COVERAGE = { R: 0.4, C: 0.6, D: 0.85, I: 0.5 };
 
 const ARCHETYPES = {
@@ -226,9 +226,9 @@ function makeFacade(spec, seed) {
     // lit-window mask (stays off until emissiveIntensity > 0)
     if (o.lit) {
       let c;
-      if (rng() < 0.07) c = [190, 212, 255];
-      else c = [[255, 214, 150], [255, 232, 190], [255, 244, 222], [255, 200, 130]][Math.floor(rng() * 4)];
-      const a = 0.6 + rng() * 0.4;
+      if (rng() < 0.05) c = COOL_LIT;
+      else c = WARM_LIT[Math.floor(rng() * WARM_LIT.length)];
+      const a = 0.35 + rng() * 0.25; // 0.35..0.6, never clips
       em.fillStyle = `rgb(${(c[0] * a) | 0},${(c[1] * a) | 0},${(c[2] * a) | 0})`;
       em.fillRect(gx, gy, gw, gh);
     }
@@ -258,12 +258,18 @@ function makeFacade(spec, seed) {
   }
 
   // --- windows
+  const WARM_LIT = [[255, 217, 160], [255, 207, 138], [255, 226, 184], [245, 194, 122]];
+  const COOL_LIT = [207, 224, 255];
   const doorCol = Math.floor(cols / 2);
   for (let r = 0; r < rows; r++) {
+    const y = r * py;
+    const ground = r === rows - 1;
+    // Cluster lit-ness per floor so whole floors or rooms switch together,
+    // not random per-pixel noise.
+    const floorLit = rng() < litProb;
     for (let c = 0; c < cols; c++) {
-      const x = c * px, y = r * py;
-      const ground = r === rows - 1;
-      const lit = rng() < litProb;
+      const x = c * px;
+      const lit = floorLit;
 
       if (ground && district === 'I') {
         if (c % 2 === 0) drawRoller(x, y);
@@ -275,7 +281,7 @@ function makeFacade(spec, seed) {
         col.fillStyle = rgbStr(wall, 0.65);
         col.fillRect(Math.round(x), Math.round(y), Math.ceil(px), Math.round(gy - y));
         drawGlass(x + px * 0.04, gy, px * 0.92, py * 0.8, {
-          base: [40, 56, 70], lit: rng() < 0.6, muntin: true,
+          base: [40, 56, 70], lit: floorLit && rng() < 0.6, muntin: true,
           frame: '#1f262c', frameW: 2.5, recess: false,
         });
         continue;
@@ -622,7 +628,7 @@ export function createBuildings() {
   // Step 3c hook: group.userData.setNight(0..1) turns the lit windows on.
   group.userData.facadeMaterials = facadeMats;
   group.userData.setNight = (t) => {
-    for (const m of facadeMats) m.emissiveIntensity = t * 1.6;
+    for (const m of facadeMats) m.emissiveIntensity = t * 1.2;
   };
 
   const report = verify(footprints);
