@@ -117,7 +117,8 @@ function applyHour() {
   buildings.userData.setNight(nightOut.windowFactor);
   streetlights.userData.setNight(nightOut.lampFactor);
 
-  // Shops open 07:00-20:00. After dusk while open, the window glows warm.  const h = STATE.hour;
+   // Shops open 07:00-20:00. After dusk while open, the window glows warm.
+  const h = STATE.hour;
   const open = (h >= 7 && h < 20) ? 1 : 0;
   shops.userData.setOpen(open, nightOut.windowFactor);
 }

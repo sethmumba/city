@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { CITY } from './config.js';
 
 const SKY_COLOR = 0xa9c4e0;
 
@@ -13,7 +14,9 @@ export function createScene() {
 }
 
 export function createCamera() {
-  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 6000);
+  // near starts small and is adjusted automatically with zoom (see createControls),
+  // so close-up geometry is never clipped and far depth precision stays good.
+  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 6000);
   camera.position.set(0, 520, 380);
   return camera;
 }
@@ -38,16 +41,63 @@ export function createRenderer() {
   return renderer;
 }
 
+/**
+ * Camera controls.
+ * Fixes for "blind spots I can't reach":
+ *  - zoomToCursor: the wheel now zooms toward the point under the mouse, so you can
+ *    dive straight into any street instead of panning the target there first.
+ *  - minDistance 20 -> 6 and maxPolarAngle 1.45 -> just under 90 degrees, so you can
+ *    get down to street level and look along the streets.
+ *  - Pan target is clamped to the city (plus a margin), so you can't lose the city,
+ *    and the target can't sink below the ground.
+ *  - Arrow keys pan (hold Shift is not needed), for fine positioning.
+ *  - Camera near plane follows the zoom distance so nothing is clipped up close.
+ * NOTE: main.js must call controls.update() every frame (needed for damping and keys).
+ */
 export function createControls(camera, dom) {
   const controls = new OrbitControls(camera, dom);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.06;
-  controls.minDistance = 20;
+  controls.dampingFactor = 0.08;
+
+  controls.minDistance = 6;
   controls.maxDistance = 1500;
-  controls.maxPolarAngle = 1.45;
-  controls.screenSpacePanning = false;
+  controls.minPolarAngle = 0;
+  controls.maxPolarAngle = Math.PI / 2 - 0.02;   // never below the ground plane
+
+  controls.screenSpacePanning = false;           // pan along the ground, not the screen
+  controls.zoomToCursor = true;
+  controls.zoomSpeed = 1.2;
+  controls.panSpeed = 1.2;
+  controls.rotateSpeed = 0.8;
+
+  controls.keyPanSpeed = 30;
+  controls.listenToKeyEvents(window);            // arrow keys pan
+
   controls.target.set(0, 0, 0);
+
+  const bound = (CITY && CITY.halfCity ? CITY.halfCity : 450) + 60;
+  const shift = new THREE.Vector3();
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+  const applyLimits = () => {
+    const t = controls.target;
+    shift.set(clamp(t.x, -bound, bound) - t.x, clamp(t.y, 0, 120) - t.y, clamp(t.z, -bound, bound) - t.z);
+    if (shift.lengthSq() > 0) {
+      t.add(shift);
+      camera.position.add(shift);                // keep the same view, just stop at the edge
+    }
+    // near plane follows distance: 0.3 close to the ground, up to 4 when far away
+    const dist = camera.position.distanceTo(t);
+    const near = clamp(dist * 0.02, 0.3, 4);
+    if (Math.abs(near - camera.near) / camera.near > 0.05) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
+  };
+  controls.addEventListener('change', applyLimits);
+
   controls.update();
+  applyLimits();
   return controls;
 }
 
