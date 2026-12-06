@@ -148,8 +148,8 @@ export function createBuildings() {
   const perArch = {};
   const footprints = [];
 
-  for (let j = 0; j < 6; j++) {
-    for (let i = 0; i < 6; i++) {
+  for (let j = 0; j < CITY.blocks; j++) {
+    for (let i = 0; i < CITY.blocks; i++) {
       const district = CITY.map[j][i];
       if (district === 'W' || district === 'P') continue;
       const cx = CITY.blockCentre(i);

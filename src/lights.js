@@ -9,10 +9,10 @@ export function createLights() {
   sun.shadow.mapSize.height = 2048;
   sun.shadow.camera.near = 0.5;
   sun.shadow.camera.far = 500;
-  sun.shadow.camera.left = -250;
-  sun.shadow.camera.right = 250;
-  sun.shadow.camera.top = 250;
-  sun.shadow.camera.bottom = -250;
+  sun.shadow.camera.left = -420;
+  sun.shadow.camera.right = 420;
+  sun.shadow.camera.top = 420;
+  sun.shadow.camera.bottom = -420;
 
   const moon = new THREE.DirectionalLight(0xffffff, 0);
   moon.position.set(-100, 80, -60);

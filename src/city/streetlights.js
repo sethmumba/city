@@ -17,12 +17,14 @@ import { CITY } from '../config.js';
 const SIDEWALK_Y = CITY.sidewalkY; // 0.17
 
 // Pole sits 0.2 m inside the sidewalk's inner edge (lane edge is cx +/- 5).
-const poleX = 8 - 0.2; // 5.3
+const poleX = CITY.halfRoad - 0.2; // 5.3
 
 // Streetlight positions along the road: every 32 units, offset so none lands
-// on an intersection centre (asphalt, not sidewalk).
+// on an intersection centre (asphalt, not sidewalk). Start 16 past the first
+// road centre, cover the whole city (up to halfCity - 24).
+const start = CITY.roadCentre(0) + 16; // -368
 const along = [];
-for (let k = 0; k < 18; k++) along.push(-272 + 32 * k); // -272 .. 272
+for (let p = start; p <= CITY.halfCity - 24; p += 32) along.push(p); // -368 .. 368
 
 const POLE_COLOUR = 0x6b7076;
 const LAMP_COLOUR = 0xf2ead0;
@@ -35,12 +37,15 @@ const trans = new THREE.Matrix4();
 const rotY = new THREE.Matrix4();
 const matrix = new THREE.Matrix4();
 
+// Pitch between adjacent road centre lines = blockSize + roadWidth (96).
+const pitch = CITY.blockSize + CITY.roadWidth;
+
 let streetlightCount = 0;
 let trafficLightCount = 0;
 let laneViolations = 0;
 
 const centres = [];
-for (let i = 0; i < 7; i++) centres.push(CITY.roadCentre(i));
+for (let i = 0; i <= CITY.blocks; i++) centres.push(CITY.roadCentre(i));
 const isCentre = new Set(centres);
 
 // Build a sub-geometry transformed by `matrix`, all vertices coloured `hex`.
@@ -62,8 +67,8 @@ function part(geometry, mat, hex) {
 // Returns true if (x,z) is inside any carriageway lane.
 function inLane(x, z) {
   for (const c of centres) {
-    if (Math.abs(x - c) < 5 && Math.abs(z) <= 296) return true;
-    if (Math.abs(z - c) < 5 && Math.abs(x) <= 296) return true;
+    if (Math.abs(x - c) < 5 && Math.abs(z) <= CITY.halfCity) return true;
+    if (Math.abs(z - c) < 5 && Math.abs(x) <= CITY.halfCity) return true;
   }
   return false;
 }
@@ -183,22 +188,22 @@ export function createStreetlights() {
   for (const cx of centres) {
     for (const cz of centres) {
       // North approach: heading south, left side = east -> NE corner, face north (-z).
-      if (isCentre.has(cz - 96)) {
+      if (isCentre.has(cz - pitch)) {
         tlPoints.push({ x: cx + 6.5, z: cz - 6.5 });
         tlMatrices.push(instanceMatrix(cx + 6.5, cz - 6.5, 0, -1, 'z'));
       }
       // South approach: heading north, left side = west -> SW corner, face south (+z).
-      if (isCentre.has(cz + 96)) {
+      if (isCentre.has(cz + pitch)) {
         tlPoints.push({ x: cx - 6.5, z: cz + 6.5 });
         tlMatrices.push(instanceMatrix(cx - 6.5, cz + 6.5, 0, +1, 'z'));
       }
       // West approach: heading east, left side = north -> NW corner, face west (-x).
-      if (isCentre.has(cx - 96)) {
+      if (isCentre.has(cx - pitch)) {
         tlPoints.push({ x: cx - 6.5, z: cz - 6.5 });
         tlMatrices.push(instanceMatrix(cx - 6.5, cz - 6.5, -1, 0, 'z'));
       }
       // East approach: heading west, left side = south -> SE corner, face east (+x).
-      if (isCentre.has(cx + 96)) {
+      if (isCentre.has(cx + pitch)) {
         tlPoints.push({ x: cx + 6.5, z: cz + 6.5 });
         tlMatrices.push(instanceMatrix(cx + 6.5, cz + 6.5, +1, 0, 'z'));
       }

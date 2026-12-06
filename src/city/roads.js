@@ -26,16 +26,17 @@ function addPlane(group, mat, w, d, x, z, y) {
   group.add(m);
 }
 
+// Road centre lines: one per road, i = 0..blocks (blocks+1 roads each way).
 const centres = [];
-for (let i = 0; i < 7; i++) centres.push(CITY.roadCentre(i));
+for (let i = 0; i <= CITY.blocks; i++) centres.push(CITY.roadCentre(i));
 
 const roadY = CITY.roadY;       // 0.02
 const markY = 0.08;             // road markings
 const sidewalkY = CITY.sidewalkY; // 0.17
-const halfRoad = 8;
+const halfRoad = CITY.halfRoad;
 const halfSide = 1.5;
 const sideOff = halfRoad - halfSide; // 6.5
-const laneW = 5;
+const laneW = CITY.laneWidth;
 const dashFrom = 14;            // dashes start at least 14 from intersection centre
 const stopFrom = 12.5;          // stop line distance from intersection centre
 const stopThick = 0.4;          // stop line thickness
@@ -109,7 +110,7 @@ export function createRoads() {
       const z0 = A + halfRoad;   // north end of segment
       const z1 = B - halfRoad;   // south end of segment
       const zm = (z0 + z1) / 2;
-      const river = z0 >= 8 && z1 <= 88;
+      const river = z0 >= CITY.riverZ0 && z1 <= CITY.riverZ1;
 
       addPlane(g, roadMat, 16, z1 - z0, cx, zm, roadY);
       addPlane(g, sidewalkMat, 3, z1 - z0, cx - sideOff, zm, sidewalkY);
@@ -120,7 +121,7 @@ export function createRoads() {
         for (const sx of [-1, 1]) {
           addBox(g, railingMat, 0.3, 1, z1 - z0, cx + sx * sideOff, roadY + 0.5, zm);
         }
-        for (let pz = 16; pz < 80; pz += 16) {
+        for (let pz = CITY.riverZ0 + 8; pz < CITY.riverZ1 - 8; pz += 16) {
           for (const sx of [-1, 1]) {
             addBox(g, pierMat, 2, 6, 4, cx + sx * 2, -3, pz);
           }

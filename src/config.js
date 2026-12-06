@@ -15,38 +15,43 @@ export const rand = createRandom(SEED);
 export const CITY = {
   blockSize: 80,
   roadWidth: 16,
-  blocks: 6,
+  blocks: 8,
   halfRoad: 8,
-  // Road centre lines: x and z = -288 + 96*i, i = 0..6
-  roadCentre(i) { return -288 + 96 * i; },
-  // Block centres: x and z = -240 + 96*i, i = 0..5
-  blockCentre(i) { return -240 + 96 * i; },
   blockHalf: 40,
-  halfCity: 296,      // road edge at -288-8 and +288+8
-  plain: 1500,
+  halfCity: 392,      // road edge at -384-8 and +384+8
+  plain: 2500,
   // Cross-section: sidewalk 3, lane 5, lane 5, sidewalk 3
   sidewalkWidth: 3,
   laneWidth: 5,
   sidewalkHeight: 0.15,
-  // River row j3 spans z [8, 88]
-  river: {
-    x0: -1500, x1: 1500,
-    z0: 8, z1: 88,
-    waterY: -3,
-    bedY: -6,
-  },
+  // Road centre lines: x and z = -384 + 96*i, i = 0..8  (9 roads each way)
+  roadCentre(i) { return -384 + 96 * i; },
+  // Block centres: x and z = -336 + 96*i, i = 0..7
+  blockCentre(i) { return -336 + 96 * i; },
+  // River row j4 spans z [blockCentre(4) +/- blockHalf] = [8, 88],
+  // x runs to +/- plain.
+  riverX: -2500,
+  waterY: -3,
+  bedY: -6,
   groundY: 0,
   roadY: 0.02,
   sidewalkY: 0.17,
   map: [
-    'R R R R R R'.split(' '),
-    'R P C C C R'.split(' '),
-    'C C D D C C'.split(' '),
-    'W W W W W W'.split(' '),
-    'C C D C P C'.split(' '),
-    'I I R R I I'.split(' '),
+    'R R R R R R R R'.split(' '),
+    'R R P C C C R R'.split(' '),
+    'C C C D D C C C'.split(' '),
+    'C P C D D C P C'.split(' '),
+    'W W W W W W W W'.split(' '),
+    'C C D C C D C C'.split(' '),
+    'I I C P C R I I'.split(' '),
+    'I I R R R R I I'.split(' '),
   ],
 };
+
+// River row j4 spans z [blockCentre(4) +/- blockHalf] = [8, 88]; x runs to +/- plain.
+CITY.riverX = -2500;
+CITY.riverZ0 = CITY.blockCentre(4) - CITY.blockHalf;
+CITY.riverZ1 = CITY.blockCentre(4) + CITY.blockHalf;
 
 export const COLOUR = {
   ground: 0x6a8a48,

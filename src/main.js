@@ -43,7 +43,7 @@ const streetlights = createStreetlights();
 scene.add(streetlights);
 
 // Fog colour matches the horizon colour at every hour; set initially for noon.
-scene.fog = new THREE.Fog(COLOUR.fog, 900, 1800);
+scene.fog = new THREE.Fog(COLOUR.fog, 1200, 2400);
 
 // ---- UI panel (step 2) ----
 const { panel, update: updatePanel } = createPanel({

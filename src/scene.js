@@ -7,8 +7,8 @@ export function createScene() {
 }
 
 export function createCamera() {
-  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 1, 4000);
-  camera.position.set(150, 120, 190);
+  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 1, 6000);
+  camera.position.set(0, 520, 380);
   return camera;
 }
 
@@ -23,7 +23,7 @@ export function createControls(camera, dom) {
   const controls = new OrbitControls(camera, dom);
   controls.enableDamping = true;
   controls.minDistance = 20;
-  controls.maxDistance = 900;
+  controls.maxDistance = 1500;
   controls.maxPolarAngle = 1.45;
   controls.target.set(0, 0, 0);
   controls.update();

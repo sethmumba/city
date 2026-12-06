@@ -18,21 +18,24 @@ engine, pathfinding libraries, intro screen, camera animation or auto-rotate.
   so the city is identical after every reload.
 
 ## City layout (fixed, do not invent another)
-- 6 x 6 blocks. Each block is 80 x 80. Roads are 16 wide.
-- Road centre lines: x and z = -288 + 96*i, i = 0..6.
-- Block centres: x and z = -240 + 96*i, i = 0..5.
+- 8 x 8 blocks. Each block is 80 x 80. Roads are 16 wide.
+- Road centre lines: x and z = -384 + 96*i, i = 0..8.
+- Block centres: x and z = -336 + 96*i, i = 0..7.
+- halfCity = 392 (road edge at -384-8 and +384+8); plain = 2500.
 - Map (row j = north to south, column i = west to east):
 
-  j0: R R R R R R
-  j1: R P C C C R
-  j2: C C D D C C
-  j3: W W W W W W
-  j4: C C D C P C
-  j5: I I R R I I
+  j0: R R R R R R R R
+  j1: R R P C C C R R
+  j2: C C C D D C C C
+  j3: C P C D D C P C
+  j4: W W W W W W W W
+  j5: C C D C C D C C
+  j6: I I C P C R I I
+  j7: I I R R R R I I
 
   R residential, C commercial, D downtown, P park, W river, I industrial
 
-- Outside the city: flat plain to 1500 units, hidden by fog.
+- Outside the city: flat plain to 2500 units, hidden by fog.
 
 ## Roads
 - Cross-section 16: sidewalk 3, lane 5, lane 5, sidewalk 3.
@@ -47,9 +50,9 @@ engine, pathfinding libraries, intro screen, camera animation or auto-rotate.
 - Stop lines are 0.4 thick at 12.5 from each intersection centre,
   covering only the approaching lane (traffic drives on the left).
 - Centre dashes end at least 14 from every intersection centre.
-- Row j3 is the river. East-west roads run along both banks.
-  All 7 north-south roads cross it on bridges with railings and piers.
-- The river runs the full width of the plain (-1500..+1500 in x), with a
+- Row j4 is the river. East-west roads run along both banks.
+  All 9 north-south roads cross it on bridges with railings and piers.
+- The river runs the full width of the plain (-2500..+2500 in x), with a
   real gap in the ground (not water drawn over a solid plane). Water at
   y = -3, river bed at y = -6, stone embankment walls.
 
@@ -126,7 +129,7 @@ Rendering and audio only read it.
   darker. Never pure white.
 - Trees change by season: blossom, green, orange, bare.
 - Fog and horizon colour match the sky at every hour. Fog starts about
-  900 units out and ends about 1800, so the city itself is fog-free.
+  1200 units out and ends about 2400, so the city itself is fog-free.
 - Wind moves trees, rain, snow, clouds and smoke in the same direction.
 
 ## Traffic
@@ -172,9 +175,9 @@ Rendering and audio only read it.
 - A missing file logs one warning and must not break the app.
 
 ## Camera
-- OrbitControls with damping. Start position (240, 200, 290), target (0,0,0).
-- Distance 20-900, maxPolarAngle 1.45, target kept within the city.
-- Never moves on its own. Resize updates camera and renderer.
+- OrbitControls with damping. Start position (0, 520, 380), target (0,0,0).
+- Distance 20-1500, maxPolarAngle 1.45, target kept within the city.
+- Far plane 6000. Never moves on its own. Resize updates camera and renderer.
 
 ## Interface
 Small corner panel: time, day, season, weather, temperature, speed, sound.
