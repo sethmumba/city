@@ -16,6 +16,7 @@ import { createBuildings } from './city/buildings.js';
 import { createStreetlights } from './city/streetlights.js';
 import { createTrees } from './city/trees.js';
 import { createParks } from './city/parks.js';
+import { nightFactors } from './lighting/night.js';
 import { COLOUR, lightingAt } from './config.js';
 import { STATE, SIM, MOTION, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
@@ -98,11 +99,17 @@ if (debug) {
 
 document.body.appendChild(renderer.domElement);
 
+// Reusable output object so applyHour allocates nothing per frame.
+const nightOut = { windowFactor: 0, lampFactor: 0 };
+
 // Apply lighting for the current hour. Sky and lighting read STATE only.
 function applyHour() {
   updateLights(lights, STATE.hour);
   updateSky(skyState, STATE.hour, scene);
   scene.environmentIntensity = lightingAt(STATE.hour).envIntensity;
+  nightFactors(STATE.hour, nightOut);
+  buildings.userData.setNight(nightOut.windowFactor);
+  streetlights.userData.setNight(nightOut.lampFactor);
 }
 
 applyHour();

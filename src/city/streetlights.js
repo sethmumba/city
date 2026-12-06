@@ -123,6 +123,32 @@ const lampLensGeo = new THREE.CircleGeometry(0.12, 20)
   .scale(2.2, 1, 1)
   .translate(1.45, 6.215, 0);
 
+// Lamp head emissive bulb (pale #fff1c9) at the housing, controlled by setNight.
+const lampHeadGeo = new THREE.CircleGeometry(0.14, 16).rotateX(-Math.PI / 2);
+const lampHeadMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff, emissive: 0xfff1c9, emissiveIntensity: 0,
+  roughness: 0.1, metalness: 0,
+});
+
+// Soft ground glow disc under every streetlight: radius 4, y 0.2,
+// additive blending, no depth write, radial gradient falloff.
+const glowDiscGeo = new THREE.CircleGeometry(4, 32).rotateX(-Math.PI / 2);
+const glowCanvas = document.createElement('canvas');
+glowCanvas.width = 64; glowCanvas.height = 64;
+const gctx = glowCanvas.getContext('2d');
+const grad = gctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+grad.addColorStop(0, 'rgba(255,245,220,1)');
+grad.addColorStop(0.35, 'rgba(255,230,170,0.35)');
+grad.addColorStop(1, 'rgba(255,230,170,0)');
+gctx.fillStyle = grad; gctx.fillRect(0, 0, 64, 64);
+const glowTex = new THREE.CanvasTexture(glowCanvas);
+glowTex.colorSpace = THREE.SRGBColorSpace;
+glowTex.needsUpdate = true;
+const glowMat = new THREE.MeshBasicMaterial({
+  map: glowTex, color: 0xfff1c9, transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+});
+
 // ---- Canonical traffic light geometry (pole base at origin, disc face +z) ----
 const DISC_Y = [0.33, 0, -0.33]; // red, amber, green relative to head centre (y = 4)
 const HEAD_Y = 4;
@@ -257,6 +283,8 @@ export function createStreetlights() {
 
   group.add(instanced(streetlightGeo, streetlightMat, slMatrices));
   group.add(instanced(lampLensGeo, lampLensMat, slMatrices));
+  group.add(instanced(lampHeadGeo, lampHeadMat, slMatrices));
+  group.add(instanced(glowDiscGeo, glowMat, slMatrices));
   group.add(instanced(trafficLightGeo, trafficLightMat, [...tlNS, ...tlEW]));
   for (const k of ['r', 'a', 'g']) {
     group.add(instanced(lensGeos[k], signalMats.ns[k], tlNS));
@@ -269,6 +297,8 @@ export function createStreetlights() {
   // ---- Optional hooks ----
   group.userData.setNight = (t) => {
     lampLensMat.emissiveIntensity = t * 3;
+    lampHeadMat.emissiveIntensity = t * 6;
+    glowMat.opacity = t;
   };
   group.userData.setSignals = (state) => {
     const ON = 2.5;
