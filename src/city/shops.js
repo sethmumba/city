@@ -217,7 +217,7 @@ const awnGeo = (() => {
   slab.rotateX(slope);
   slab.translate(0, (AWN_WALL_Y + AWN_FRONT_Y) / 2, Z0 + AWN_DEPTH / 2);
 
-  const n = 14, sh = 0.1, dp = 0.06;
+  const n = 10, sh = 0.1, dp = 0.06;
   const s = new THREE.Shape();
   s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, -sh);
   for (let i = 0; i < n; i++) {

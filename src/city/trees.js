@@ -179,8 +179,6 @@ export function createTrees() {
     blob({ r: 0.7, x: 0.75, y: -0.2, z: 0.2, seed: 2.3 }),
     blob({ r: 0.68, x: -0.65, y: -0.1, z: 0.4, seed: 3.1 }),
     blob({ r: 0.7, x: 0.05, y: 0.5, z: -0.6, seed: 4.7 }),
-    blob({ r: 0.58, x: -0.2, y: 0.75, z: 0.3, seed: 5.9 }),
-    blob({ r: 0.55, x: 0.45, y: -0.3, z: -0.7, seed: 6.4 }),
   ]);
 
   const pitGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.05, 16);
