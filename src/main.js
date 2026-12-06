@@ -16,6 +16,8 @@ import { createBuildings } from './city/buildings.js';
 import { createStreetlights } from './city/streetlights.js';
 import { createTrees } from './city/trees.js';
 import { createParks } from './city/parks.js';
+import { createShops } from './city/shops.js';
+import { createMarketStalls } from './city/marketStalls.js';
 import { nightFactors } from './lighting/night.js';
 import { COLOUR, lightingAt } from './config.js';
 import { STATE, SIM, MOTION, advance, setSpeed } from './state/index.js';
@@ -81,6 +83,12 @@ scene.add(trees);
 const parks = createParks();
 scene.add(parks);
 
+const shops = createShops();
+scene.add(shops);
+
+const stalls = createMarketStalls();
+scene.add(stalls);
+
 // Fog colour matches the horizon colour at every hour; set initially for noon.
 scene.fog = new THREE.Fog(COLOUR.fog, 1200, 2400);
 
@@ -99,10 +107,8 @@ if (debug) {
 
 document.body.appendChild(renderer.domElement);
 
-// Reusable output object so applyHour allocates nothing per frame.
-const nightOut = { windowFactor: 0, lampFactor: 0 };
-
 // Apply lighting for the current hour. Sky and lighting read STATE only.
+const nightOut = { windowFactor: 0, lampFactor: 0 };
 function applyHour() {
   updateLights(lights, STATE.hour);
   updateSky(skyState, STATE.hour, scene);
@@ -110,6 +116,10 @@ function applyHour() {
   nightFactors(STATE.hour, nightOut);
   buildings.userData.setNight(nightOut.windowFactor);
   streetlights.userData.setNight(nightOut.lampFactor);
+
+  // Shops open 07:00-20:00. After dusk while open, the window glows warm.  const h = STATE.hour;
+  const open = (h >= 7 && h < 20) ? 1 : 0;
+  shops.userData.setOpen(open, nightOut.windowFactor);
 }
 
 applyHour();
