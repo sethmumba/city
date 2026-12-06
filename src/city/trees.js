@@ -129,7 +129,7 @@ function treeRand(x, z, k) {
 
 // Lumpy sphere with smooth normals and a neutral light/dark gradient. The gradient is
 // greyscale on purpose: instanceColor supplies the hue, so seasons keep working.
-function blob({ r = 1, x = 0, y = 0, z = 0, sy = 1, seed = 0, detail = 1, amp = 0.2 }) {
+function blob({ r = 1, x = 0, y = 0, z = 0, sy = 1, seed = 0, detail = 0, amp = 0.2 }) {
   let g = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
@@ -160,7 +160,7 @@ export function createTrees() {
 
   // ---- geometry
   // Trunk: unit height, flared at the base, tapering up.
-  const trunkGeo = new THREE.CylinderGeometry(0.15, 0.27, 1, 10, 5);
+  const trunkGeo = new THREE.CylinderGeometry(0.15, 0.27, 1, 8, 3);
   trunkGeo.translate(0, 0.5, 0);
   {
     const pos = trunkGeo.attributes.position;
@@ -308,9 +308,9 @@ export function createTrees() {
   };
   setFoliageColor(BASE_FOLIAGE);
 
-  trunkIM.castShadow = true;
+  trunkIM.castShadow = false;
   trunkIM.receiveShadow = true;
-  foliageIM.castShadow = true;
+  foliageIM.castShadow = false;
   foliageIM.receiveShadow = true;
   pitIM.receiveShadow = true;
   for (const im of [trunkIM, foliageIM, pitIM]) im.frustumCulled = false;

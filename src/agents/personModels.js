@@ -143,7 +143,7 @@ attribute vec3 iSkin;`)
 // ---------------------------------------------------------------------------
 // Elliptical frustum from yBot to yTop with its own x/z radius at each end. Open-ended.
 function frustum(yBot, yTop, rxBot, rzBot, rxTop, rzTop, o = {}) {
-  const g = new THREE.CylinderGeometry(1, 1, 1, o.segs || 8, 1, true);
+  const g = new THREE.CylinderGeometry(1, 1, 1, o.segs || 6, 1, true);
   const pos = g.attributes.position, nor = g.attributes.normal;
   const H = yTop - yBot;
   const rxd = H !== 0 ? (rxTop - rxBot) / H : 0;
@@ -162,7 +162,7 @@ function frustum(yBot, yTop, rxBot, rzBot, rxTop, rzTop, o = {}) {
   return g;
 }
 
-function ell(rx, ry, rz, cx, cy, cz, segs = 10, rings = 7) {
+function ell(rx, ry, rz, cx, cy, cz, segs = 6, rings = 4) {
   const g = new THREE.SphereGeometry(1, segs, rings);
   g.scale(rx, ry, rz);
   g.translate(cx, cy, cz);
@@ -291,10 +291,10 @@ function buildBody(v, d) {
 
   // neck + head
   const neckTop = torsoH + d.neckH;
-  add(frustum(torsoH - 0.03 * u, neckTop + 0.01 * u, 0.05 * u * d.thick, 0.05 * u * d.thick, 0.042 * u * d.thick, 0.042 * u * d.thick, { segs: 8 }), 3);
+  add(frustum(torsoH - 0.03 * u, neckTop + 0.01 * u, 0.05 * u * d.thick, 0.05 * u * d.thick, 0.042 * u * d.thick, 0.042 * u * d.thick, { segs: 6 }), 3);
   const ry = headRy, rx = ry * 0.68, rz = ry * 0.84;
   const cy = neckTop + ry * 0.82;
-  add(ell(rx, ry, rz, 0, cy, 0, 12, 9), 3);
+  add(ell(rx, ry, rz, 0, cy, 0, 10, 7), 3);
 
   // face: eyes + nose
   for (const s of [-1, 1]) add(box(0.016 * u, 0.010 * u, 0.008 * u, s * rx * 0.42, cy + ry * 0.10, rz * 0.91), 0, 0x1e1612);

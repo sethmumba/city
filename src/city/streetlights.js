@@ -97,17 +97,17 @@ const armCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(1.22, 6.32, 0),
 ]);
 
-const housingGeo = new THREE.CylinderGeometry(0.14, 0.09, 0.55, 14)
+const housingGeo = new THREE.CylinderGeometry(0.14, 0.09, 0.55, 4)
   .rotateZ(Math.PI / 2)   // axis along x, wide end toward the arm
   .scale(1, 0.55, 1);     // flatten into a cobra-head oval
 
 const streetlightGeo = mergeGeometries([
-  part(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), POLE_DARK, 0, 0.025, 0),   // flange
-  part(new THREE.CylinderGeometry(0.15, 0.17, 0.45, 12), POLE_DARK, 0, 0.275, 0), // plinth
-  part(new THREE.CylinderGeometry(0.065, 0.105, 5.5, 12), POLE_COLOUR, 0, 3.25, 0), // tapered pole
+  part(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 3), POLE_DARK, 0, 0.025, 0),   // flange
+  part(new THREE.CylinderGeometry(0.15, 0.17, 0.45, 3), POLE_DARK, 0, 0.275, 0), // plinth
+  part(new THREE.CylinderGeometry(0.065, 0.105, 5.5, 2), POLE_COLOUR, 0, 3.25, 0), // tapered pole
   part(new THREE.BoxGeometry(0.14, 0.5, 0.03), DOOR_COLOUR, 0, 1.3, 0.105),        // access door
-  part(new THREE.CylinderGeometry(0.08, 0.08, 0.2, 12), POLE_COLOUR, 0, 5.85, 0),  // collar
-  part(new THREE.TubeGeometry(armCurve, 20, 0.045, 8, false), POLE_COLOUR),        // curved arm
+  part(new THREE.CylinderGeometry(0.08, 0.08, 0.2, 2), POLE_COLOUR, 0, 5.85, 0),  // collar
+  part(new THREE.TubeGeometry(armCurve, 4, 0.045, 3, false), POLE_COLOUR),        // curved arm
   part(housingGeo, HOUSING_COLOUR, 1.45, 6.3, 0),                                 // housing
 ]);
 const streetlightMat = new THREE.MeshStandardMaterial({
@@ -118,13 +118,13 @@ const streetlightMat = new THREE.MeshStandardMaterial({
 });
 
 // Pale lens on the underside of the housing (separate mesh so it can glow).
-const lampLensGeo = new THREE.CircleGeometry(0.12, 20)
+const lampLensGeo = new THREE.CircleGeometry(0.12, 5)
   .rotateX(Math.PI / 2)   // face down
   .scale(2.2, 1, 1)
   .translate(1.45, 6.215, 0);
 
 // Lamp head emissive bulb (pale #fff1c9) at the housing, controlled by setNight.
-const lampHeadGeo = new THREE.CircleGeometry(0.14, 16).rotateX(-Math.PI / 2);
+const lampHeadGeo = new THREE.CircleGeometry(0.14, 8).rotateX(-Math.PI / 2);
 const lampHeadMat = new THREE.MeshStandardMaterial({
   color: 0xffffff, emissive: 0xfff1c9, emissiveIntensity: 0,
   roughness: 0.1, metalness: 0,
@@ -132,7 +132,7 @@ const lampHeadMat = new THREE.MeshStandardMaterial({
 
 // Soft ground glow disc under every streetlight: radius 4, y 0.2,
 // additive blending, no depth write, radial gradient falloff.
-const glowDiscGeo = new THREE.CircleGeometry(4, 32).rotateX(-Math.PI / 2);
+const glowDiscGeo = new THREE.CircleGeometry(4, 3).rotateX(-Math.PI / 2);
 const glowCanvas = document.createElement('canvas');
 glowCanvas.width = 64; glowCanvas.height = 64;
 const gctx = glowCanvas.getContext('2d');
@@ -153,13 +153,13 @@ const glowMat = new THREE.MeshBasicMaterial({
 const DISC_Y = [0.33, 0, -0.33]; // red, amber, green relative to head centre (y = 4)
 const HEAD_Y = 4;
 
-const visorGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.18, 16, 1, true, Math.PI / 2, Math.PI)
+const visorGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.18, 8, 1, true, Math.PI / 2, Math.PI)
   .rotateX(Math.PI / 2); // axis along z, open side down
 
 const trafficLightGeo = mergeGeometries([
-  part(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12), POST_COLOUR, 0, 0.02, 0),   // flange
-  part(new THREE.CylinderGeometry(0.11, 0.12, 0.35, 12), POST_COLOUR, 0, 0.215, 0),  // collar
-  part(new THREE.CylinderGeometry(0.065, 0.085, 3.5, 12), POST_COLOUR, 0, 1.75, 0),  // tapered pole
+  part(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 6), POST_COLOUR, 0, 0.02, 0),   // flange
+  part(new THREE.CylinderGeometry(0.11, 0.12, 0.35, 6), POST_COLOUR, 0, 0.215, 0),  // collar
+  part(new THREE.CylinderGeometry(0.065, 0.085, 3.5, 6), POST_COLOUR, 0, 1.75, 0),  // tapered pole
   part(new THREE.BoxGeometry(0.35, 1.0, 0.3), HEAD_COLOUR, 0, HEAD_Y, 0),            // head
   part(new THREE.BoxGeometry(0.38, 0.04, 0.33), HEAD_COLOUR, 0, HEAD_Y + 0.52, 0),   // top lip
   part(new THREE.BoxGeometry(0.55, 1.25, 0.025), BACKPLATE_COLOUR, 0, HEAD_Y, -0.1625), // backplate
@@ -175,7 +175,7 @@ const trafficLightMat = new THREE.MeshStandardMaterial({
 
 // One lens geometry per signal colour (disc face at z = 0.15).
 const lensGeo = (dy) =>
-  new THREE.CylinderGeometry(0.105, 0.105, 0.04, 20)
+  new THREE.CylinderGeometry(0.105, 0.105, 0.04, 6)
     .rotateX(Math.PI / 2)
     .translate(0, HEAD_Y + dy, 0.15);
 const lensGeos = { r: lensGeo(DISC_Y[0]), a: lensGeo(DISC_Y[1]), g: lensGeo(DISC_Y[2]) };

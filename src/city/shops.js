@@ -225,7 +225,7 @@ const awnGeo = (() => {
     s.quadraticCurveTo((x0 + x1) / 2, -sh - dp * 2, x0, -sh);
   }
   s.lineTo(-w / 2, 0);
-  const val = new THREE.ShapeGeometry(s, 6);
+  const val = new THREE.ShapeGeometry(s, 4);
   const pos = val.attributes.position;
   const uv = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) + w / 2) / w; uv[i * 2 + 1] = pos.getY(i) + 0.5; }

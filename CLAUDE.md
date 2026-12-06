@@ -83,3 +83,5 @@ Done: 1a signals + debug discs → 4b part 2 cars obey signals and don't gridloc
 - After editing main.js, check every name used is imported; open the browser console and confirm no errors before reporting.
 - Log verification numbers don't prove anything is visible.
 Done: 1a to 5a part 1; add src/weather/weather.js and the extra STATE fields: humidity, pressure, fogDensity, visibility, windGust, feelsLike, lightning, lightningDistance, thunderDelay, lightningStrikes
+
+Done: 1a to 5a part 2; add weather/clouds.js, fog.js, sim/background.js, and the debug presets

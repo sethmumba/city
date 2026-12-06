@@ -86,8 +86,8 @@ function panel(p0, p1, width, color, thick = 0.02) {
 // Four wheels (tyre + hubcap) at axles +/-0.3 l, matching cars.js (axles 0.2 l / 0.8 l from the front).
 function wheels(w, l, r, wd, inset) {
   const out = [];
-  const tyre = new THREE.CylinderGeometry(r, r, wd, 16).rotateZ(Math.PI / 2);
-  const hub = new THREE.CylinderGeometry(r * 0.58, r * 0.58, wd + 0.03, 12).rotateZ(Math.PI / 2);
+  const tyre = new THREE.CylinderGeometry(r, r, wd, 10).rotateZ(Math.PI / 2);
+  const hub = new THREE.CylinderGeometry(r * 0.58, r * 0.58, wd + 0.03, 6).rotateZ(Math.PI / 2);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const x = sx * (w / 2 - inset), z = sz * 0.3 * l;

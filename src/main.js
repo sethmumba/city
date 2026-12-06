@@ -58,7 +58,7 @@ scene.add(lights.sun, lights.moon, lights.hemi);
 
 // Make sure the main lights cast real shadows (lights.js can also set this).
 lights.sun.castShadow = true;
-lights.sun.shadow.mapSize.set(4096, 4096);
+lights.sun.shadow.mapSize.set(2048, 2048);
 lights.sun.shadow.bias = -0.0002;
 lights.sun.shadow.normalBias = 0.5;
 lights.sun.shadow.radius = 3;
@@ -86,7 +86,7 @@ enableShadows(buildings, { cast: true, receive: true });
 scene.add(buildings);
 
 const streetlights = createStreetlights();
-enableShadows(streetlights, { cast: true, receive: true });
+enableShadows(streetlights, { cast: false, receive: true });
 scene.add(streetlights);
 
 // ---- Cars (step 4b part 1) ----
@@ -222,3 +222,64 @@ function animate() {
 }
 
 animate();
+
+document.title = 'MAIN: loaded';
+
+// TEMP measurement hook (remove before commit): measure per-group draw calls /
+// triangles from renderer.info by hiding each group in turn, and inject the
+// table into the DOM so headless CDP can read it back.
+function measureGroups() {
+  document.title = 'MEASURE: starting';
+  let text = '';
+  try {
+    const groups = {
+      ground, roads, buildings, streetlights, cars, trees, parks, shops, stalls, people, clouds,
+    };
+    const read = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
+    renderer.info.reset();
+    renderer.render(scene, camera);
+    const base = read();
+    const rows = [{ name: 'TOTAL (all visible)', calls: base.calls, triangles: base.triangles }];
+    for (const [name, group] of Object.entries(groups)) {
+      if (!group) continue;
+      group.visible = false;
+      renderer.info.reset();
+      renderer.render(scene, camera);
+      const without = read();
+      group.visible = true;
+      rows.push({ name, calls: base.calls - without.calls, triangles: base.triangles - without.triangles });
+    }
+    const el = document.createElement('pre');
+    el.id = 'city-measure';
+    el.style.cssText = 'position:fixed; top:10px; left:10px; z-index:9999; background:#000; color:#0f0; padding:8px; font-family:monospace; font-size:10px; max-width:90vw; max-height:90vh; overflow:auto;';
+    text = '=== Per-group draw calls / triangles ===\n';
+    text += ('Group'.padEnd(24) + 'calls'.padEnd(8) + 'triangles\n');
+    for (const row of rows) {
+      text += (row.name.padEnd(24) + String(row.calls).padEnd(8) + row.triangles + '\n');
+    }
+    text += '\nTOTAL calls=' + base.calls + ' tri=' + base.triangles;
+    el.textContent = text;
+    document.body.appendChild(el);
+  } catch (e) {
+    text = 'MEASURE ERROR: ' + String(e);
+    const el = document.createElement('div');
+    el.id = 'city-measure-error';
+    el.textContent = text;
+    document.body.appendChild(el);
+  }
+  try { localStorage.setItem('city-measure', text || ''); } catch (e2) {}
+  try { window.__MEASURE_RESULT = text || ''; } catch (e3) {}
+  try { document.title = 'MEASURE: ' + text.replace(/\n/g, ' | ').slice(0, 200); } catch (e4) {}
+  console.log('[measure] ' + text.replace(/\n/g, ' | '));
+}
+let measured = false;
+// Wait for the first frame so the scene is fully populated, then measure.
+if (!measured) { setTimeout(measureGroups, 1500); measured = true; }
+
+// Capture any uncaught errors so CDP can surface them.
+window.addEventListener('error', (ev) => {
+  try { localStorage.setItem('city-js-error', String(ev.message)); } catch {}
+});
+window.addEventListener('unhandledrejection', (ev) => {
+  try { localStorage.setItem('city-js-error', String(ev.reason)); } catch {}
+});

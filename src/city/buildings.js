@@ -944,52 +944,51 @@ export function createBuildings() {
     const boxGeo = new THREE.BoxGeometry(s, h, s);
     boxGeo.groups = boxGeo.groups.filter((g) => g.materialIndex !== 3); // never see the base
 
-    variants.forEach((list, v) => {
-      if (!list.length) return;
-      const count = list.length;
+    // Merge both variants into one InstancedMesh per key (variants differ only in
+    // per-instance rotation/color, not geometry), halving draw calls.
+    const allBuildings = variants.flat();
+    if (allBuildings.length === 0) return;
 
-      const volumeIM = new THREE.InstancedMesh(boxGeo, materials, count);
-      const roof = buildRoofGeometry(district, s, h, mulberry32(hashStr(key + 'roof' + v)), style);
-      const roofGeo = roof.geo;
-      const roofIM = new THREE.InstancedMesh(roofGeo, propMat, count);
+    const volumeIM = new THREE.InstancedMesh(boxGeo, materials, allBuildings.length);
+    const roofGeo = buildRoofGeometry(district, s, h, mulberry32(hashStr(key + 'roof')), style);
+    const roofIM = new THREE.InstancedMesh(roofGeo.geo, propMat, allBuildings.length);
 
-      let beaconIM = null;
-      let beaconTris = 0;
-      if (roof.beacons.length) {
-        const bg = mergeGeometries(roof.beacons.map(([bx, by, bz]) => (
-          { geo: new THREE.SphereGeometry(0.35, 8, 6).translate(bx, by, bz), hex: 0xff3030 })));
-        beaconIM = new THREE.InstancedMesh(bg, beaconMat, count);
-        beaconTris = bg.attributes.position.count / 3;
-      }
+    let beaconIM = null;
+    let beaconTris = 0;
+    if (roofGeo.beacons.length) {
+      const bg = mergeGeometries(roofGeo.beacons.map(([bx, by, bz]) => (
+        { geo: new THREE.SphereGeometry(0.35, 8, 6).translate(bx, by, bz), hex: 0xff3030 })));
+      beaconIM = new THREE.InstancedMesh(bg, beaconMat, allBuildings.length);
+      beaconTris = bg.attributes.position.count / 3;
+    }
 
-      list.forEach((b, idx) => {
-        quat.setFromAxisAngle(up, (b.rot * Math.PI) / 2);
-        // slight per-building brightness plus a warm/cool tint
-        shadeCol.setRGB(b.shade * (1 + b.warm * 0.06), b.shade, b.shade * (1 - b.warm * 0.06));
+    allBuildings.forEach((b, idx) => {
+      quat.setFromAxisAngle(up, (b.rot * Math.PI) / 2);
+      // slight per-instance brightness plus a warm/cool tint
+      shadeCol.setRGB(b.shade * (1 + b.warm * 0.06), b.shade, b.shade * (1 - b.warm * 0.06));
 
-        pos.set(b.bx, h / 2, b.bz);
-        matrix.compose(pos, quat, one);
-        volumeIM.setMatrixAt(idx, matrix);
-        volumeIM.setColorAt(idx, shadeCol);
+      pos.set(b.bx, h / 2, b.bz);
+      matrix.compose(pos, quat, one);
+      volumeIM.setMatrixAt(idx, matrix);
+      volumeIM.setColorAt(idx, shadeCol);
 
-        pos.set(b.bx, h, b.bz);
-        matrix.compose(pos, quat, one);
-        roofIM.setMatrixAt(idx, matrix);
-        roofIM.setColorAt(idx, shadeCol);
-        if (beaconIM) beaconIM.setMatrixAt(idx, matrix);
-      });
-
-      finish(volumeIM);
-      finish(roofIM);
-      group.add(volumeIM);
-      group.add(roofIM);
-      if (beaconIM) {
-        finish(beaconIM, false);
-        group.add(beaconIM);
-      }
-
-      totalTriangles += (10 + roofGeo.attributes.position.count / 3 + beaconTris) * count;
+      pos.set(b.bx, h, b.bz);
+      matrix.compose(pos, quat, one);
+      roofIM.setMatrixAt(idx, matrix);
+      roofIM.setColorAt(idx, shadeCol);
+      if (beaconIM) beaconIM.setMatrixAt(idx, matrix);
     });
+
+    finish(volumeIM);
+    finish(roofIM);
+    group.add(volumeIM);
+    group.add(roofIM);
+    if (beaconIM) {
+      finish(beaconIM, false);
+      group.add(beaconIM);
+    }
+
+    totalTriangles += (10 + roofGeo.geo.attributes.position.count / 3 + beaconTris) * allBuildings.length;
   }
 
   // Step 3c hook: group.userData.setNight(0..1) turns on lit windows, shop signs,

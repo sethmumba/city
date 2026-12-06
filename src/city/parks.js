@@ -210,7 +210,7 @@ function makeWaterNormal(size = 128, strength = 3.0) {
 
 // ---------------------------------------------------------------- organic geometry
 // Lumpy sphere (foliage, bushes, rocks): smooth normals, noisy radius, vertical colour gradient.
-function blob({ r = 1, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, seed = 0, detail = 2, amp = 0.22, low, high }) {
+function blob({ r = 1, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, seed = 0, detail = 0, amp = 0.22, low, high }) {
   let g = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
@@ -236,7 +236,7 @@ function blob({ r = 1, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, seed = 0, de
 }
 
 function coneLayer(r, h, y0, low, high, seed) {
-  const g = new THREE.ConeGeometry(r, h, 10, 3);
+  const g = new THREE.ConeGeometry(r, h, 6, 3);
   g.deleteAttribute('uv');
   const pos = g.attributes.position;
   const col = new Float32Array(pos.count * 3);
@@ -360,7 +360,7 @@ export function createParks() {
 
   const bushGeo = blob({ r: 1, seed: 9.1, detail: 1, amp: 0.25, sy: 0.8, low: new THREE.Color(0x2f4a24), high: new THREE.Color(0x6f9444) });
   const rockGeo = blob({ r: 1, seed: 3.3, detail: 1, amp: 0.3, low: new THREE.Color(0x6e6b66), high: new THREE.Color(0xa8a49c) });
-  const flowerGeo = new THREE.SphereGeometry(0.1, 6, 4);
+  const flowerGeo = new THREE.SphereGeometry(0.1, 5, 3);
   const tuftGeo = tuftGeometry();
   const reedGeo = gradientColor(
     new THREE.ConeGeometry(0.035, 1, 4).translate(0, 0.5, 0),
@@ -634,14 +634,14 @@ export function createParks() {
 
   // ---- instanced props
   const add = (m) => { if (m) group.add(m); };
-  add(instanced(trunkGeo, trunkMat, trunkM, trunkC));
-  add(instanced(crownGeo, leafMat, crownM, crownC));
-  add(instanced(coniferGeo, leafMat, coneM, coneC));
-  add(instanced(bushGeo, leafMat, bushM, bushC));
+  add(instanced(trunkGeo, trunkMat, trunkM, trunkC, false, true));
+  add(instanced(crownGeo, leafMat, crownM, crownC, false, true));
+  add(instanced(coniferGeo, leafMat, coneM, coneC, false, true));
+  add(instanced(bushGeo, leafMat, bushM, bushC, false, true));
   add(instanced(flowerGeo, flowerMat, flowerM, flowerC, false, false));
   add(instanced(tuftGeo, tuftMat, tuftM, tuftC, false, true));
-  add(instanced(benchGeo, benchMat, benchM));
-  add(instanced(lampPoleGeo, lampPoleMat, lampM));
+  add(instanced(benchGeo, benchMat, benchM, null, false, true));
+  add(instanced(lampPoleGeo, lampPoleMat, lampM, null, false, true));
   add(instanced(lampHeadGeo, lampHeadMat, lampM.map((m) => {
     const head = m.clone();
     head.multiply(new THREE.Matrix4().makeTranslation(0, 3.72, 0));

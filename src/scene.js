@@ -27,7 +27,7 @@ export function createRenderer() {
     powerPreference: 'high-performance',
   });
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 
   // Correct color pipeline + filmic tone mapping (biggest single realism win)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -148,7 +148,7 @@ export function handleResize(camera, renderer) {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   };
   window.addEventListener('resize', onResize);
   return () => window.removeEventListener('resize', onResize);
