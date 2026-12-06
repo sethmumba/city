@@ -34,6 +34,8 @@
 
 `src/lighting/night.js` — nightFactors(hour, out), windowLit(factor, rnd), lampLit(factor, rnd), lampFlicker(t, rnd).
 
+`src/weather/weather.js` — updateWeather(dt) advances weather on the sim clock (called from main.js after advance()). Writes only STATE fields: cloudCover, rain, snowfall, windSpeed, windDirection, wetness, snowDepth, ice, riverLevel, weather, trafficDensity, peopleDensity, temperature, speedFactor. Weather target re-picked every 3-6 sim hours (seeded rand): clear/cloudy/rain/storm/fog/snow; snow only below 0 C; fog most likely 05:00-09:00 spring/autumn. All values blend toward targets over ~1 sim hour. Rain needs cloudCover > 0.6; below 0 C precipitation is snow. wetness rises in rain within 1 h, dries over 3-6 h. River level: 2 h rain delay buffer, dry heat lowers it, snowmelt raises it, clamped -1..+1. Ice forms after sustained cold, melts gradually. Traffic peaks 07-09 & 16-19, empty 00-05; speedFactor 0.6-1 slowed by rain/snow/fog/storm. People fewer at night/in bad weather. ?debug logs weather once per sim hour.
+
 `src/traffic/graph.js` — buildGraph() -> { nodes, edges, getNext, centres, pos, edgePoints, approachAxis }.
 
 `src/traffic/signals.js` — buildSignals(intersections) -> { getSignal(i, axis), phase(i), signalFor(axis, phase), apply(streetlights, intersectionIndex), cycle }.
@@ -55,7 +57,7 @@
 3. createGround() (receive), createRoads() (receive), createBuildings() (cast+receive), createStreetlights() (cast+receive), createTrees(), createParks(), createShops(), createMarketStalls(), createPeople() — all scene.add. Fog Fog(COLOUR.fog, 1200, 2400).
 4. UI panel + debug panel appended; canvas appended.
 5. Cars/signals: buildGraph() → graph; unique intersections from turn edges; buildSignals(uniq) → signals; createCars({ signals }) → cars.
-6. animate() each frame: advance(dt) → applyHour() (updateLights, updateSky, environmentIntensity, nightFactors, buildings.setNight, streetlights.setNight, shops.setOpen) → updatePanel → streetlights.userData.setSignalStates(signalGetter) — lenses follow the MOTION clock every frame, signalGetter = (i, axis) => signals.getSignal(i, axis) → debug.tick / trafficDebug.update(signals) → controls.update → ground.userData.update(MOTION.elapsed) → cars.userData.update(DELTA.motion) → people.userData.update(DELTA.motion) → renderer.render.
+6. animate() each frame: advance(dt) → updateWeather(DELTA.sim) (weather logic on the sim clock) → applyHour() (updateLights, updateSky, environmentIntensity, nightFactors, buildings.setNight, streetlights.setNight, shops.setOpen) → updatePanel → streetlights.userData.setSignalStates(signalGetter) — lenses follow the MOTION clock every frame, signalGetter = (i, axis) => signals.getSignal(i, axis) → debug.tick / trafficDebug.update(signals) → controls.update → ground.userData.update(MOTION.elapsed) → cars.userData.update(DELTA.motion) → people.userData.update(DELTA.motion) → renderer.render.
 7. handleResize(camera, renderer); applyHour() once before the loop.
 
 ## Node fields and intersection index
@@ -68,7 +70,7 @@ Traffic light lenses: streetlights.userData.setSignalStates(getSignal) is called
 
 ## Done steps
 
-Done: 1a signals + debug discs → 4b part 2 cars obey signals and don't gridlock → 4c people walking sidewalk loops around R/C/D/I blocks. Next: 5a part 1.
+Done: 1a signals + debug discs → 4b part 2 cars obey signals and don't gridlock → 4c people walking sidewalk loops around R/C/D/I blocks → 5a part 1 weather logic in world state. Next: 5a part 2.
 
 ## Rules
 

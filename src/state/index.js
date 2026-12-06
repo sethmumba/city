@@ -18,6 +18,7 @@ export const STATE = {
   riverLevel: 0,
   trafficDensity: 0.5,
   peopleDensity: 0.5,
+  speedFactor: 1,
 };
 
 // Sim clock: 1 sim day = 6 real minutes at 1x. 0x, 1x, 5x, 20x speed.

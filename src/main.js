@@ -19,6 +19,7 @@ import { createParks } from './city/parks.js';
 import { createShops } from './city/shops.js';
 import { createMarketStalls } from './city/marketStalls.js';
 import { createPeople } from './agents/people.js';
+import { updateWeather } from './weather/weather.js';
 import { nightFactors } from './lighting/night.js';
 import { buildGraph } from './traffic/graph.js';
 import { buildSignals } from './traffic/signals.js';
@@ -181,6 +182,7 @@ function animate() {
   last = now;
 
   advance(dt);
+  updateWeather(DELTA.sim);
   applyHour();
   updatePanel();
   // Traffic light lenses follow the MOTION clock every frame (not just ?debug).
