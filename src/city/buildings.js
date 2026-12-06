@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { CITY, rand } from '../config.js';
 
 const GRID = [-26, 0, 26];
-const WALL_OFFSET = 0.01; // window slab sits just outside the wall
+const WALL_OFFSET = 0.1; // window slab sits just outside the wall
 const FLOOR_H = 3.5;
 const BUILD_BACK = 38; // buildable edge: 2 m back from sidewalk at +/-40
 
@@ -50,12 +50,12 @@ function makeWindowCanvases(s, h, rows, cols, wallColour, coverage, litProb) {
   ex.fillStyle = '#000';
   ex.fillRect(0, 0, size, size);
 
-  const glass = '#2a3a4a';
+  const glass = coverage > 0.8 ? '#6f8ba3' : '#3d5266';
   const px = size / cols;
   const py = size / rows;
 
-  cx.strokeStyle = '#3a3a3a';
-  cx.lineWidth = 4;
+  cx.strokeStyle = '#7d848a';
+  cx.lineWidth = 1;
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -191,10 +191,7 @@ export function createBuildings() {
       map: colourTex,
       emissiveMap: emissiveTex,
       emissive: 0xffffff,
-      emissiveIntensity: 0, // off until step 3c (emissive mask ready)
-      transparent: true,
-      alphaTest: 0.5,
-      depthWrite: false,
+            emissiveIntensity: 0, // off until step 3c (emissive mask ready)
     });
 
     const boxGeo = new THREE.BoxGeometry(s, h, s);
