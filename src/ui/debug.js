@@ -110,6 +110,30 @@ export function createDebug({ state, renderer }) {
     'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow',
   ]);
 
+  // Weather presets: clear / overcast / dense fog.
+  function preset(label, cloud, fog, river) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = 'margin:2px 4px 0 0; padding:1px 6px; font-size:10px; cursor:pointer;';
+    b.addEventListener('click', () => {
+      manual.add('cloudCover'); manual.add('fogDensity'); manual.add('riverLevel');
+      state.cloudCover = cloud; state.fogDensity = fog; state.riverLevel = river;
+      inputs.cloudCover.input.value = cloud;
+      inputs.fogDensity.input.value = fog;
+      inputs.riverLevel.input.value = river;
+      inputs.cloudCover.valEl.textContent = cloud;
+      inputs.fogDensity.valEl.textContent = fog;
+      inputs.riverLevel.valEl.textContent = river;
+      inputs.cloudCover.autoBtn.textContent = 'Auto';
+      inputs.fogDensity.autoBtn.textContent = 'Auto';
+      inputs.riverLevel.autoBtn.textContent = 'Auto';
+    });
+    slidersEl.appendChild(b);
+  }
+  preset('Clear', 0, 0, 0);
+  preset('Overcast', 1, 0, 0);
+  preset('Dense fog', 0.6, 1, 0);
+
   // Stats each frame.
   let frames = 0, lastTime = performance.now();
   function tick() {

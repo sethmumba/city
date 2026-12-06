@@ -30,6 +30,8 @@ import { STATE, SIM, MOTION, DELTA, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
 import { setupBackground } from './sim/background.js';
 import { createDebug } from './ui/debug.js';
+import { createClouds, updateClouds, applyCloudCover } from './weather/clouds.js';
+import { updateFog } from './weather/fog.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -45,6 +47,9 @@ setupEnvironment(scene, renderer, 0.6);
 
 // Sky (gradient dome driven by the sim hour).
 const skyState = createSky(scene, camera);
+
+// Clouds (step 5a part 2): drifting layer driven by STATE.cloudCover / wind.
+const clouds = createClouds(scene);
 
 const controls = createControls(camera, renderer.domElement);
 
@@ -152,7 +157,14 @@ document.body.appendChild(renderer.domElement);
 const nightOut = { windowFactor: 0, lampFactor: 0 };
 function applyHour() {
   updateLights(lights, STATE.hour);
-  updateSky(skyState, STATE.hour, scene);
+  applyCloudCover(lights, STATE.hour, STATE.cloudCover);
+
+  // Fog colour matches the horizon colour at every hour; set initially for noon.
+  const horizonHex = lightingAt(STATE.hour).horizon;
+  const fogHorizon = updateFog(scene, horizonHex);
+  if (scene.fog) scene.fog.color.copy(fogHorizon);
+
+  updateSky(skyState, STATE.hour, scene, fogHorizon);
   scene.environmentIntensity = lightingAt(STATE.hour).envIntensity;
   nightFactors(STATE.hour, nightOut);
   buildings.userData.setNight(nightOut.windowFactor);
@@ -201,6 +213,8 @@ function animate() {
 
   controls.update();
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
+  if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
+  updateClouds();
   if (cars.userData.update) cars.userData.update(DELTA.motion);
   if (people.userData.update) people.userData.update(DELTA.motion);
   renderer.render(scene, camera);

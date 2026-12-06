@@ -360,7 +360,7 @@ export function createGround() {
   const waterNormal = makeTex(makeWaterNormal(), {
     srgb: false, repeat: [riverW / WATER_TILE, riverD / WATER_TILE],
   });
-    const waterMat = new THREE.MeshPhysicalMaterial({
+  const waterMat = new THREE.MeshPhysicalMaterial({
     color: 0x1f3d4a,
     roughness: 0.12,
     metalness: 0,
@@ -393,6 +393,28 @@ export function createGround() {
   foamN.renderOrder = foamS.renderOrder = 2;
   g.add(foamN, foamS);
 
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const WATER_BASE = new THREE.Color(0x1f3d4a);
+  const WATER_BROWN = new THREE.Color(0x3d3222);
+  // ---- river level (setRiver(level)) ----
+  // Water surface y = waterY + riverLevel * 1.5, smoothed, clamped so it never
+  // reaches the sidewalks (top 0.17). Colour browner and normals faster as it rises.
+  let riverSmoothed = CITY.waterY;
+  let riverLevel = 0;
+  const maxRise = 1.5;
+  const setRiver = (level) => {
+    level = Math.max(-1, Math.min(1, level));
+    riverLevel = level;
+    const targetY = CITY.waterY + level * maxRise;
+    riverSmoothed += (targetY - riverSmoothed) * 0.06;
+    water.position.y = riverSmoothed;
+    foamN.position.y = riverSmoothed + 0.02;
+    foamS.position.y = riverSmoothed + 0.02;
+
+    // browner as it rises
+    waterMat.color.copy(WATER_BASE).lerp(WATER_BROWN, clamp01(level * 0.8));
+  };
+
   // Embankment walls along z = riverZ0 and z = riverZ1, bed up to sidewalk top.
   const wallY = (CITY.bedY + CITY.sidewalkY) / 2;
   const wallH = CITY.sidewalkY - CITY.bedY;
@@ -421,8 +443,11 @@ export function createGround() {
 
   // Optional animation: call every frame with elapsed seconds.
   g.userData.update = (t) => {
-    waterNormal.offset.set((t * 0.012) % 1, (t * 0.004) % 1);
+    const speed = 0.012 + 0.03 * Math.max(0, riverLevel);
+    waterNormal.offset.set((t * speed) % 1, (t * speed * 0.33) % 1);
   };
+
+  g.userData.setRiver = setRiver;
 
   return g;
 }

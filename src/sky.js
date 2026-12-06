@@ -21,6 +21,7 @@
 
 import * as THREE from 'three';
 import { lightingAt, createRandom, SEED } from './config.js';
+import { STATE } from './state/index.js';
 
 const TOP = new THREE.Color();
 const HORIZON = new THREE.Color();
@@ -260,7 +261,7 @@ export function createSky(scene, camera, options = {}) {
 
 // Update dome uniforms, stars and fog by hour.
 // Fog colour = horizon colour at every hour.
-export function updateSky(state, hour, scene) {
+export function updateSky(state, hour, scene, horizonOverride) {
   const l = lightingAt(hour);
   const u = state.uniforms;
 
@@ -285,6 +286,9 @@ export function updateSky(state, hour, scene) {
   u.uDay.value = smooth(-0.05, 0.25, e);
   u.uNight.value = 1 - smooth(-0.2, 0.05, e);
   u.uSunVis.value = smooth(-0.3, -0.05, e);
+  // Cover reduces the sky's own drifting clouds so they don't double up with
+  // the dedicated cloud layer (src/weather/clouds.js).
+  u.uCover.value = Math.max(0, Math.min(1, STATE.cloudCover));
   const now = typeof performance !== 'undefined' ? performance.now() * 0.001 : 0;
   u.uTime.value = now;
 
@@ -314,7 +318,8 @@ export function updateSky(state, hour, scene) {
   state.stars.material.uniforms.uOpacity.value = opacity;
 
   // Fog colour = horizon colour at every hour.
-  if (scene.fog) scene.fog.color.setHex(l.horizon);
+  const fogHorizon = horizonOverride !== undefined ? horizonOverride : HORIZON;
+  if (scene.fog) scene.fog.color.set(fogHorizon);
 
   return l;
 }
