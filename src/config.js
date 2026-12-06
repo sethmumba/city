@@ -32,6 +32,7 @@ export const CITY = {
   riverX: -2500,
   waterY: -3,
   bedY: -6,
+  pondWaterY: 0.02,     // park pond surface, flush with paths (ice added in step 6)
   groundY: 0,
   roadY: 0.02,
   sidewalkY: 0.17,
@@ -69,6 +70,14 @@ export const COLOUR = {
   zebra: 0xe6e6e0,
   fog: 0xe5e8ea,
   sky: 0xcfe3f5,
+  // Park colours (step 3b part 3).
+  grass: 0x7c8a4a,        // olive grass, stylised realism
+  grassPath: 0x9aa06b,    // slightly lighter path colour
+  pathEdge: 0x6a7348,
+  pond: 0x2b4452,         // park pond surface (kept in config for step 6 ice)
+  pondEdge: 0x1f3038,
+  bench: 0x6b5a4a,
+  benchSeat: 0x8a7a60,
   skyGround: 0x8a8170,
 };
 
