@@ -1,12 +1,15 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { createScene, createCamera, createRenderer, createControls } from './scene.js';
 import { createLights, updateLights } from './lights.js';
 import { createSky, updateSky } from './sky.js';
 import { createGround } from './city/ground.js';
 import { createRoads } from './city/roads.js';
-import { COLOUR, TIME } from './config.js';
-import { createTimePanel } from './ui/time.js';
+import { COLOUR } from './config.js';
+import { STATE, SIM, advance, setSpeed } from './state/index.js';
+import { createPanel } from './ui/panel.js';
+import { createDebug } from './ui/debug.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -34,24 +37,28 @@ scene.add(roads);
 // Fog colour matches the horizon colour at every hour; set initially for noon.
 scene.fog = new THREE.Fog(COLOUR.fog, 900, 1800);
 
-// ---- Time-of-day UI (step 1c) ----
-const { panel, hourInput, update: updateTimeUI } = createTimePanel({
-  onChange: (hour) => {
-    TIME.hour = hour;
-    applyHour(hour);
-  },
+// ---- UI panel (step 2) ----
+const { panel, update: updatePanel } = createPanel({
+  state: STATE,
+  setSpeed,
 });
 document.body.appendChild(panel);
 
-// Apply lighting for the current hour immediately (hour 12 = step 1b look).
-function applyHour(hour) {
-  updateLights(lights, hour);
-  updateSky(skyState, hour, scene);
+// ---- Debug panel (?debug in URL, step 2) ----
+const debug = createDebug({ state: STATE, renderer });
+if (debug) {
+  document.body.appendChild(debug.panel);
 }
 
-applyHour(TIME.hour);
-
 document.body.appendChild(renderer.domElement);
+
+// Apply lighting for the current hour. Sky and lighting read STATE only.
+function applyHour() {
+  updateLights(lights, STATE.hour);
+  updateSky(skyState, STATE.hour, scene);
+}
+
+applyHour();
 
 function resize() {
   const w = innerWidth;
@@ -62,8 +69,21 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
+// Two clocks: sim clock (1 day = 6 real min at 1x) drives time/weather;
+// motion clock (real seconds) drives animation. 0x pauses both.
+// Clamp delta time to 0.1 s.
+let last = performance.now();
 function animate() {
   requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = (now - last) / 1000;
+  last = now;
+
+  advance(dt);
+  applyHour();
+  updatePanel();
+  if (debug) debug.tick();
+
   controls.update();
   renderer.render(scene, camera);
 }

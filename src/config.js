@@ -77,10 +77,6 @@ export const LIGHTS = {
 // Each keyframe (hour 0-24) defines sky top colour, horizon colour,
 // hemisphere intensity/colours, sun/moon intensity. Values blend smoothly
 // between keyframes; hour 12 uses top #c5d6e2 and horizon #e5e8ea.
-export const TIME = {
-  hour: 12,
-};
-
 const NIGHT_VALUES = {
   skyTop: 0x0b1630, horizon: 0x223258,
   hemi: 1.2, hemiSky: 0x6f86b8, hemiGround: 0x3a3f4a,
@@ -128,7 +124,7 @@ export function smoothstep(t) {
 }
 
 // Interpolated lighting for a given hour (0-24).
-export function lightingAt(hour = TIME.hour) {
+export function lightingAt(hour = 12) {
   const h = ((hour % 24) + 24) % 24;
   const frames = TIME_KEYFRAMES;
   let k0 = frames[0], k1 = frames[frames.length - 1];
@@ -153,38 +149,6 @@ export function lightingAt(hour = TIME.hour) {
     skyVisibility: k0.skyVisibility * inv + k1.skyVisibility * t,
   };
 }
-
-// Backwards-compatible helpers (derived from keyframes).
-export function dayFactor(hour = TIME.hour) {
-  return lightingAt(hour).skyVisibility;
-}
-export function nightFactor(hour = TIME.hour) {
-  return 1 - dayFactor(hour);
-}
-
-// Sun polar angle (phi): PI/2 at sunrise/sunset (horizon), 0.35 at noon
-// (overhead). At hour 12 this is 0.35, matching the Sky value from step 1b.
-export function sunPhi(hour = TIME.hour) {
-  const h = ((hour % 24) + 24) % 24;
-  const sunrise = 6, sunset = 18;
-  if (h >= sunrise && h <= sunset) {
-    const df = dayFactor(h);
-    return Math.PI / 2 - df * (Math.PI / 2 - 0.35);
-  }
-  const nh = h < sunset ? h + 24 : h;
-  const t = (nh - sunset) / (sunrise + 24 - sunset);
-  return Math.PI / 2 + Math.sin(Math.PI * t) * (Math.PI / 2);
-}
-
-// Night colours: hour-0 keyframe values, dark blue, never black.
-export const NIGHT = {
-  skyColour: 0x0b1630,
-  groundColour: 0x3a3f4a,
-  fog: 0x223258,
-  hemiIntensity: 1.2,
-  moonIntensity: 0.9,
-  moonColour: 0xa9bfe8,
-};
 
 // Linear interpolate between two hex colours by factor t (0..1). Returns hex.
 export function lerpColor(a, b, t) {

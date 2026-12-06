@@ -1,0 +1,139 @@
+// Debug panel: appears only when ?debug is in the URL.
+// State sliders: a slider value stays until its "Auto" button is pressed.
+// Also shows FPS, draw calls and triangles each frame.
+export function createDebug({ state, renderer }) {
+  const debug = location.search.includes('debug');
+  if (!debug) return null;
+
+  const panel = document.createElement('div');
+  panel.style.cssText =
+    'position:fixed; top:10px; right:10px; z-index:10; ' +
+    'font-family:monospace; font-size:11px; color:#111; ' +
+    'background:rgba(255,255,255,0.92); padding:8px 10px; border-radius:6px; ' +
+    'pointer-events:auto; max-width:260px;';
+  panel.innerHTML =
+    '<div style="font-weight:bold; margin-bottom:6px; pointer-events:auto;">Debug</div>' +
+    '<div id="debug-stats" style="margin-bottom:8px; pointer-events:auto;">—</div>' +
+    '<div id="debug-sliders" style="pointer-events:auto;"></div>';
+
+  const statsEl = panel.querySelector('#debug-stats');
+  const slidersEl = panel.querySelector('#debug-sliders');
+
+  // Manual overrides: slider value stays until "Auto" is pressed.
+  const manual = new Set();
+
+  const fields = [
+    { key: 'hour', label: 'Hour', min: 0, max: 24, step: 0.5 },
+    { key: 'day', label: 'Day', min: 1, max: 99, step: 1 },
+    { key: 'temperature', label: 'Temp (°C)', min: -10, max: 40, step: 1 },
+    { key: 'cloudCover', label: 'Cloud cover', min: 0, max: 1, step: 0.1 },
+    { key: 'rain', label: 'Rain', min: 0, max: 1, step: 0.1 },
+    { key: 'snowfall', label: 'Snowfall', min: 0, max: 1, step: 0.1 },
+    { key: 'windSpeed', label: 'Wind speed', min: 0, max: 15, step: 1 },
+    { key: 'wetness', label: 'Wetness', min: 0, max: 1, step: 0.1 },
+    { key: 'snowDepth', label: 'Snow depth', min: 0, max: 1, step: 0.1 },
+    { key: 'ice', label: 'Ice', min: 0, max: 1, step: 0.1 },
+    { key: 'riverLevel', label: 'River level', min: -1, max: 1, step: 0.1 },
+    { key: 'trafficDensity', label: 'Traffic', min: 0, max: 1, step: 0.1 },
+    { key: 'peopleDensity', label: 'People', min: 0, max: 1, step: 0.1 },
+  ];
+
+  const inputs = {};
+
+  fields.forEach((f) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'margin:4px 0; pointer-events:auto;';
+    row.innerHTML =
+      `<label style="display:block; font-size:10px; margin-bottom:2px; pointer-events:auto;">${f.label}</label>` +
+      '<div style="display:flex; gap:6px; align-items:center; pointer-events:auto;">' +
+      `<input type="range" id="db-${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${state[f.key]}" style="flex:1; pointer-events:auto;">` +
+      `<span id="db-val-${f.key}" style="min-width:28px; font-size:10px; pointer-events:auto;">${state[f.key]}</span>` +
+      `<button id="db-auto-${f.key}" style="padding:1px 6px; font-size:10px; cursor:pointer;">Auto</button>` +
+      '</div>';
+
+    const input = row.querySelector(`#db-${f.key}`);
+    const valEl = row.querySelector(`#db-val-${f.key}`);
+    const autoBtn = row.querySelector(`#db-auto-${f.key}`);
+
+    input.addEventListener('input', () => {
+      manual.add(f.key);
+      state[f.key] = Number(input.value);
+      valEl.textContent = state[f.key];
+      autoBtn.textContent = 'Auto';
+      autoBtn.style.background = '#fff';
+    });
+
+    autoBtn.addEventListener('click', () => {
+      manual.delete(f.key);
+      autoBtn.textContent = 'Auto';
+      autoBtn.style.background = '#eee';
+    });
+
+    slidersEl.appendChild(row);
+    inputs[f.key] = { input, valEl, autoBtn };
+  });
+
+  // Season / weather selectors (manual picks).
+  function selector(label, key, options) {
+    const row = document.createElement('div');
+    row.style.cssText = 'margin:4px 0; pointer-events:auto;';
+    row.innerHTML =
+      `<label style="display:block; font-size:10px; margin-bottom:2px; pointer-events:auto;">${label}</label>` +
+      `<select id="db-sel-${key}" style="width:100%; font-size:10px; pointer-events:auto;"></select>` +
+      `<button id="db-auto-sel-${key}" style="margin-top:2px; padding:1px 6px; font-size:10px; cursor:pointer;">Auto</button>`;
+    const sel = row.querySelector(`#db-sel-${key}`);
+    const autoBtn = row.querySelector(`#db-auto-sel-${key}`);
+    options.forEach((o) => {
+      const oEl = document.createElement('option');
+      oEl.value = o;
+      oEl.textContent = o;
+      if (o === state[key]) oEl.selected = true;
+      sel.appendChild(oEl);
+    });
+    sel.addEventListener('change', () => {
+      manual.add(key);
+      state[key] = sel.value;
+      autoBtn.textContent = 'Auto';
+      autoBtn.style.background = '#fff';
+    });
+    autoBtn.addEventListener('click', () => {
+      manual.delete(key);
+      autoBtn.textContent = 'Auto';
+      autoBtn.style.background = '#eee';
+    });
+    slidersEl.appendChild(row);
+    return { sel, autoBtn };
+  }
+
+  selector('Season', 'season', ['spring', 'summer', 'autumn', 'winter']);
+  selector('Weather', 'weather', [
+    'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow',
+  ]);
+
+  // Stats each frame.
+  let frames = 0, lastTime = performance.now();
+  function tick() {
+    const now = performance.now();
+    frames++;
+    if (now - lastTime >= 1000) {
+      const info = renderer.info.render;
+      statsEl.textContent =
+        `FPS ${frames} | draw ${info.calls} | tri ${info.triangles}`;
+      frames = 0;
+      lastTime = now;
+    }
+    // Apply manual overrides to state each frame so sliders stay in effect.
+    fields.forEach((f) => {
+      if (manual.has(f.key)) {
+        state[f.key] = Number(inputs[f.key].input.value);
+        inputs[f.key].valEl.textContent = state[f.key];
+      }
+    });
+  }
+
+  // Dragging the panel must not move the camera behind it.
+  panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+  panel.addEventListener('wheel', (e) => e.stopPropagation());
+
+  return { panel, tick };
+}
