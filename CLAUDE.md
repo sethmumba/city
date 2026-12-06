@@ -2,104 +2,75 @@
 
 ## Project map
 
-`src/config.js` — the single config file. Exports:
-- `createRandom(seed)` — seeded Lehmer PRNG.
-- `SEED = 42`, `rand = createRandom(SEED)` — shared random stream used by archetype picks.
-- `CITY` — layout constants: `blockSize 80`, `roadWidth 16`, `blocks 8`, `halfRoad 8`, `blockHalf 40`, `halfCity 392`, `plain 2500`, `sidewalkWidth 3`, `laneWidth 5`, `sidewalkHeight 0.15`, `roadCentre(i)`, `blockCentre(i)`, `riverZ0`, `riverZ1`, `waterY -3`, `bedY -6`, `roadY 0.02`, `sidewalkY 0.17`, `groundY 0`, `pondWaterY 0.02`. The `map` array (rows j0–j7) with districts R/C/D/P/W/I.
-- `COLOUR` — albedo hex values (`ground`, `road`, `sidewalk`, `water`, `riverBed`, `embankment`, `railing`, `grass`, `pond`, `bench`, …).
-- `MATERIALS` — PBR preset objects (`ground`, `asphalt`, `paint`, `concrete`, `brick`, `plaster`, `glass`, `metal`, `water`).
-- `SHADOWS` — `mapSize 4096`, `bias`, `normalBias`, `radius`, `extent 520`.
-- `LIGHTS` — `sunIntensity`, `hemisphereIntensity`, `environmentIntensity`, `skyColour`, `groundColour`.
-- `TIME_KEYFRAMES` — sorted array of `{hour, skyTop, horizon, hemi, hemiSky, hemiGround, sun, sunColour, moon, moonColour, env, skyVisibility}` for hours 0–24.
-- `lightingAt(hour = 12)` — smoothstep-interpolated lighting object from keyframes.
-- `lerpColor(a, b, t)` — linear-space colour blend returning hex.
+`src/config.js` — single config file. Exports: `createRandom(seed)` (seeded Lehmer PRNG), `SEED = 42`, `rand = createRandom(SEED)` (shared stream for archetype picks), `CITY` (layout constants: blockSize 80, roadWidth 16, blocks 8, halfRoad 8, blockHalf 40, halfCity 392, plain 2500, sidewalkWidth 3, laneWidth 5, sidewalkHeight 0.15, roadCentre(i), blockCentre(i), riverZ0, riverZ1, waterY -3, bedY -6, roadY 0.02, sidewalkY 0.17, groundY 0, pondWaterY 0.02; the `map` array rows j0–j7, districts R/C/D/P/W/I), `COLOUR` (albedo hexes), `MATERIALS` (PBR presets), `SHADOWS`, `LIGHTS`, `TIME_KEYFRAMES` (hours 0–24), `lightingAt(hour = 12)`, `lerpColor(a, b, t)`.
 
-`src/state/index.js` — world state and clocks. Exports:
-- `STATE` — `day`, `hour`, `season`, `seasonProgress`, `temperature`, `weather`, `cloudCover`, `rain`, `snowfall`, `windSpeed`, `windDirection`, `wetness`, `snowDepth`, `ice`, `riverLevel`, `trafficDensity`, `peopleDensity`.
-- `SIM` — `paused`, `speed` (0/1/5/20), `speedLabels`, `allowedSpeeds`, `simSecondsPerRealSecond 240`, `daysPerSeason 3`.
-- `MOTION` — `elapsed` real seconds.
-- `DELTA` — `{sim, motion}` clamped frame delta.
-- `SEASONS = ['spring','summer','autumn','winter']`, `SEASON_CLIMATE`.
-- `baselineTemperature(season, hour)`, `clockString(hour)`.
-- `advance(dt)` — advances both clocks by real seconds (clamped 0.1); 0x pauses both; seasons cycle every `daysPerSeason` sim days.
-- `setSpeed(speed)`.
+`src/state/index.js` — world state and clocks. Exports: `STATE`, `SIM` (paused, speed 0/1/5/20, simSecondsPerRealSecond 240, daysPerSeason 3), `MOTION` (elapsed real seconds), `DELTA` ({sim, motion}), `SEASONS`, `SEASON_CLIMATE`, `baselineTemperature(season, hour)`, `clockString(hour)`, `advance(dt)`, `setSpeed(speed)`.
 
-`src/scene.js` — scene/camera/renderer/controls/environment. Exports:
-- `createScene()` — scene with `SKY_COLOR` fog background.
-- `createCamera()` — PerspectiveCamera at `(0, 520, 380)`.
-- `createRenderer()` — WebGLRenderer, sRGB output, ACESFilmic tone mapping, soft shadow maps.
-- `createControls(camera, dom)` — OrbitControls with damping.
-- `setupEnvironment(scene, renderer, intensity)` — RoomEnvironment PMREM.
-- `addSunlight(scene, opts)` — sun + hemisphere light.
-- `handleResize(camera, renderer)`.
+`src/scene.js` — createScene, createCamera, createRenderer, createControls, setupEnvironment, addSunlight, handleResize.
 
-`src/lights.js` — sun/moon/hemi. Exports:
-- `sunDirectionAt(hour, out)` — arc (east at 06:00, overhead noon, west 18:00), same as sky.js default.
-- `createLights(options)` — `{sun, moon, hemi, options}`; sun position set from arc at hour 12, shadows fitted to camera in `updateLights`.
-- `updateLights(lights, hour, camera)` — drives sun (moves with hour), moon (opposite sun), hemi (floor 1.2); one light casts shadows at a time.
+`src/lights.js` — sunDirectionAt(hour, out), createLights(options), updateLights(lights, hour, camera).
 
-`src/sky.js` — sky dome. Exports:
-- `createSky(scene, camera, options)` — `{dome, stars, geometry, camera, uniforms, sunDirection, sunDirectionFn}`; shader dome, sun disc, moon, stars on camera-following sphere, drifting clouds.
-- `updateSky(state, hour, scene)` — updates dome/star/fog uniforms by hour; returns `lightingAt(hour)`. Optional `state.uniforms.uCover`.
+`src/sky.js` — createSky(scene, camera, options), updateSky(state, hour, scene).
 
-`src/city/ground.js` — ground + river. Exports:
-- `createGround()` — group with two ground boxes (top y -0.1, bottom -6.5), river bed (y bedY), water (y waterY) with animated normal map, foam strips, embankment walls with masonry/coping/waterline. `g.userData.update(t)` animates water normal offsets.
+`src/city/ground.js` — createGround(); `g.userData.update(t)` animates water.
 
-`src/city/roads.js` — roads. Exports:
-- `createRoads()` — merged asphalt, wear strips, slabs, curbs, pier, rail, stop lines, zebras, centre dashes, manhole covers, bridges (deck underside, piers, railings on outer edge). Logs mesh/triangle counts.
+`src/city/roads.js` — createRoads().
 
-`src/city/buildings.js` — buildings by district. Exports:
-- `createBuildings()` — InstancedMesh buildings per archetype, facades with colour/emissive/ORM/bump canvas textures, parapets + rooftop plant, `group.userData.facadeMaterials`, `group.userData.setNight(t)`.
-- `createSkyEnvironment(renderer)` — PMREM env texture from a gradient sphere scene (used for glass reflections).
-- `verify(footprints)` — within-block / overlap check.
+`src/city/buildings.js` — createBuildings(); `group.userData.facadeMaterials`, `group.userData.setNight(t)`, createSkyEnvironment(renderer), verify(footprints).
 
-`src/city/streetlights.js` — streetlights + traffic lights. Exports:
-- `createStreetlights()` — instanced tapered poles, arms, lenses; signal lenses with emissive materials. `group.userData.setNight(t)`, `group.userData.setSignals(state)` (`ns-green`, `ns-amber`, `ew-green`, `ew-amber`, `all-red`, `off`).
+`src/city/streetlights.js` — createStreetlights(); `group.userData.setNight(t)`, `group.userData.setSignals(state)` (ns-green, ns-amber, ew-green, ew-amber, all-red, off).
 
-`src/city/trees.js` — street trees on R and C sidewalks. Exports:
-- `createTrees()` — 3 InstancedMesh (trunks, foliage, soil pits) with wind sway shader; `group.userData.foliageIM`, `group.userData.foliageColor`, `group.userData.setFoliageColor(hex)`, `group.userData.update(t)`.
-- `blockIndex(coord)`, `inLane(x, z)`, `nearIntersection(x, z)`, `nearPole(x, z)`, `freshMatrix(x, y, z)`, `poles` array.
+`src/city/trees.js` — createTrees(); blockIndex(coord), inLane(x, z), nearIntersection(x, z), nearPole(x, z), freshMatrix(x, y, z), poles array; `group.userData.foliageIM`, `foliageColor`, `setFoliageColor(hex)`, `update(t)`.
 
-`src/city/parks.js` — park blocks (P in map). Exports:
-- `createParks()` — grass, gravel paths, two tree species, bushes, flower beds, rocks, reeds, lily pads, benches, lamp posts, pond; `group.userData.update(t)` animates water.
+`src/city/parks.js` — createParks(); `group.userData.update(t)` animates pond water.
 
-`src/ui/panel.js` — top-left info panel. Exports:
-- `createPanel({state, setSpeed})` — `{panel, update}`; time/day/season/weather/temp/speed buttons.
+`src/city/shops.js` — createShops(); `group.userData.setOpen(factor, nightFactor)` (roller shutter + window/sign glow, open 07:00–20:00). Sign helper `makeSign` is inline here (no separate file).
 
-`src/ui/debug.js` — debug panel (`?debug` URL). Exports:
-- `createDebug({state, renderer})` — `{panel, tick}`; per-frame FPS/draw/tri stats, state sliders with Auto buttons.
+`src/city/marketStalls.js` — createMarketStalls(); `group.userData.setPackedUp(amount)`, `packedUp`. Uses `nearPole` from trees.js.
 
-`src/main.js` — wiring only. Creates scene/camera/renderer/controls, lights, sky, ground, roads, buildings, streetlights, trees, parks; adds UI panels; runs `animate()` each frame: `advance(dt)` → `applyHour()` (lights + sky + env intensity) → `updatePanel()` → controls → `ground.userData.update(MOTION.elapsed)` → `renderer.render`.
+`src/lighting/night.js` — nightFactors(hour, out), windowLit(factor, rnd), lampLit(factor, rnd), lampFlicker(t, rnd).
+
+`src/traffic/graph.js` — buildGraph() -> { nodes, edges, getNext, centres, pos, edgePoints, approachAxis }.
+
+`src/traffic/signals.js` — buildSignals(intersections) -> { getSignal(i, axis), phase(i), signalFor(axis, phase), apply(streetlights, intersectionIndex), cycle }.
+
+`src/traffic/debug.js` — createTrafficDebug(graph, signals, streetlights, scene) (?debug URL); intersectionIndex(x, z) helper.
+
+`src/traffic/cars.js` — createCars({ signals }) -> group; `group.userData.update(dt)`, `group.userData.setSignals(s)`.
+
+`src/traffic/carModels.js` — carGeo, vanGeo, busGeo, headlightGeo, taillightGeo, sizeOf(type), createBodyMaterial().
+
+`src/ui/panel.js` — createPanel({state, setSpeed}).
+
+`src/ui/debug.js` — createDebug({state, renderer}) (?debug URL).
 
 ## Wiring (main.js order)
 
-1. `createScene()`, `createCamera()`, `createRenderer()` (exposure 0.5), `setupEnvironment(scene, renderer, 0.6)`, `createSky(scene, camera)` → `skyState`.
-2. `createControls(camera, renderer.domElement)`.
-3. `createLights()` → `lights`; `scene.add(sun, moon, hemi)`; sun shadow settings re-applied here (4096 map, bias -0.0002, normalBias 0.5, radius 3).
-4. `createGround()` → shadow receive only → `scene.add`.
-5. `createRoads()` → shadow receive only → `scene.add`.
-6. `createBuildings()` → cast + receive shadows → `scene.add`.
-7. `createStreetlights()` → cast + receive → `scene.add`.
-8. `createTrees()` → `scene.add`.
-9. `createParks()` → `scene.add`.
-10. Fog `new THREE.Fog(COLOUR.fog, 1200, 2400)`.
-11. UI panel + debug panel appended; renderer canvas appended.
-12. `applyHour()` then `handleResize(camera, renderer)`.
-13. `animate()` loop each frame.
+1. createScene, createCamera, createRenderer (exposure 0.5), setupEnvironment(0.6), createSky(scene, camera) → skyState; createControls.
+2. createLights() → lights; add sun/moon/hemi; sun shadow settings (4096 map, bias -0.0002, normalBias 0.5, radius 3).
+3. createGround() (receive), createRoads() (receive), createBuildings() (cast+receive), createStreetlights() (cast+receive), createTrees(), createParks(), createShops(), createMarketStalls() — all scene.add. Fog Fog(COLOUR.fog, 1200, 2400).
+4. UI panel + debug panel appended; canvas appended.
+5. Cars/signals: buildGraph() → graph; unique intersections from turn edges; buildSignals(uniq) → signals; createCars() → cars.
+6. animate() each frame: advance(dt) → applyHour() (updateLights, updateSky, environmentIntensity, nightFactors, buildings.setNight, streetlights.setNight, shops.setOpen) → updatePanel → signals.apply(streetlights, 0) → debug.tick / trafficDebug.update(signals) → controls.update → ground.userData.update(MOTION.elapsed) → cars.userData.update(DELTA.motion) → renderer.render.
+7. handleResize(camera, renderer); applyHour() once before the loop.
 
-## Shared values and exact export names
+## Node fields and intersection index
 
-- `CITY` (config.js) — layout + map + derived `riverZ0`/`riverZ1`.
-- `COLOUR` (config.js) — albedo hexes.
-- `STATE`, `SIM`, `MOTION`, `DELTA` (state/index.js) — single source of truth; only `advance`/`setSpeed` write it.
-- `lightingAt`, `rand`, `SEED`, `createRandom` (config.js).
+graph.js node: { id, c, d, type, x, z } — id `"${type}_${c}_${z}_${d}"`; c grid x road-centre value; d 'N'|'S'|'E'|'W'; type 'entry'|'exit'; x/z stop-line world position computed by pos() (z overwritten by the stop-line value after node creation).
 
-## Rules (from INSTRUCTIONS.md and WORLD.md)
+Entry nodes → intersection index: one shared helper `intersectionIndex(x, z)` in src/traffic/debug.js = nearestIndex(z) * centres.length + nearestIndex(x) (row j × centres + column i). debug.js uses it for stop-line discs; cars.js mirrors the same row-major index inline via centres.indexOf.
 
-- Read `WORLD.md` and `INSTRUCTIONS.md` first; do one step at a time.
+## Done steps
+
+1a signals + debug discs → 4b part 1 cars driving the lane graph (no signals yet). Next: 4b part 2.
+
+## Rules
+
+- Read WORLD.md and INSTRUCTIONS.md first; do one step at a time.
 - Clone matrices for instances (never instance scale — it distorts windows).
-- Check config names before using them (e.g. `CITY.sidewalkY`, `COLOUR.road`, `STATE.hour`).
+- Check config names before using them (e.g. CITY.sidewalkY, COLOUR.road, STATE.hour).
 - Don't say something works unless seen in the browser.
-- Vite + vanilla JS + Three.js 0.163.0. Small modules under 150 lines; `main.js` only connects them.
-- Run `npm run build` before committing; never commit `node_modules` or `dist`.
-- After editing main.js, check every name used is imported, then open the browser console and confirm no errors before reporting.
+- Vite + vanilla JS + Three.js 0.163.0. Small modules under 150 lines; main.js only connects them.
+- Run npm run build before committing; never commit node_modules or dist.
+- After editing main.js, check every name used is imported; open the browser console and confirm no errors before reporting.
+- Log verification numbers don't prove anything is visible.
