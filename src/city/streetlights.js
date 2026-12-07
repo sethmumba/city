@@ -124,7 +124,7 @@ const lampLensGeo = new THREE.CircleGeometry(0.12, 4)
   .translate(1.45, 6.215, 0);
 
 // Lamp head emissive bulb (pale #fff1c9) at the housing, controlled by setNight.
-const lampHeadGeo = new THREE.CircleGeometry(0.14, 8).rotateX(-Math.PI / 2);
+const lampHeadGeo = new THREE.CircleGeometry(0.14, 6).rotateX(-Math.PI / 2);
 const lampHeadMat = new THREE.MeshStandardMaterial({
   color: 0xffffff, emissive: 0xfff1c9, emissiveIntensity: 0,
   roughness: 0.1, metalness: 0,
