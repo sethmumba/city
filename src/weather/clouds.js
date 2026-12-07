@@ -72,7 +72,9 @@ function cloudColour(target) {
   const l = lightingAt(h);
   _horizon.setHex(l.horizon);
 
-  // Sun elevation proxy (same arc as the sky dome): high at noon, 0 at sunrise/sunset.
+  // Storm clouds are darker than the cover alone would suggest.
+  const stormDim = STATE.weather === 'storm' ? 0.3 : 0;
+
   const a = (Math.PI * (h - 6)) / 12;
   const sunY = Math.sin(a) * 0.94;
   const nearHorizon = 1 - Math.min(1, Math.max(0, Math.abs(sunY) / 0.5));
@@ -82,7 +84,7 @@ function cloudColour(target) {
     target.copy(NIGHT);
   } else {
     // Daylight: white-grey, darker as cloud cover rises.
-    const bright = 0.92 - 0.47 * cover; // 0.92 (wisp) -> 0.45 (overcast)
+    const bright = 0.92 - 0.47 * cover - stormDim; // 0.92 (wisp) -> 0.45 (overcast)
     target.setRGB(bright, bright, bright);
     // Dawn/dusk: tint toward the sky horizon colour.
     target.lerp(_horizon, nearHorizon * 0.55);

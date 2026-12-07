@@ -151,6 +151,18 @@ export function createDebug({ state, renderer }) {
   preset('Dense fog', 0.6, 1, 0, 0.2, 0);
   preset('Light rain', 0.8, 0, 0, 1, 0.2, 0.4, 0.5);
   preset('Heavy rain', 1, 0, 0, 0.2, 0.5, 1, 1);
+  preset('Storm', 1, 0.3, 0, 0.2, 0.8, 1, 1);
+
+  // Lightning button: fire one strike by forcing STATE.lightning and
+  // incrementing lightningStrikes (weather.js edge-detects the change).
+  const boltBtn = document.createElement('button');
+  boltBtn.textContent = 'Lightning';
+  boltBtn.style.cssText = 'margin:2px 4px 0 0; padding:1px 6px; font-size:10px; cursor:pointer;';
+  boltBtn.addEventListener('click', () => {
+    STATE.lightning = 1;
+    STATE.lightningStrikes += 1;
+  });
+  slidersEl.appendChild(boltBtn);
 
   // Stats each frame.
   let frames = 0, lastTime = performance.now();

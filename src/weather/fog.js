@@ -27,7 +27,8 @@ export function updateFog(scene, horizonHex) {
   const fog = scene.fog;
   if (!fog) return _horizon;
 
-  const d = ease(clamp01(STATE.fogDensity));
+  // Storm weather: fog looks slightly denser locally (do not write STATE).
+  const d = ease(clamp01(STATE.fogDensity + (STATE.weather === 'storm' ? 0.15 : 0)));
   const targetNear = NEAR_CLEAR + (NEAR_FOG - NEAR_CLEAR) * d;
   const targetFar = FAR_CLEAR + (FAR_FOG - FAR_CLEAR) * d;
   // Slowly approach so fog doesn't snap in/out.

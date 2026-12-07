@@ -25,7 +25,7 @@ import { buildGraph } from './traffic/graph.js';
 import { buildSignals } from './traffic/signals.js';
 import { createTrafficDebug } from './traffic/debug.js';
 import { createCars } from './traffic/cars.js';
-import { CITY, COLOUR, lightingAt } from './config.js';
+import { CITY, COLOUR, lightingAt, smoothstep } from './config.js';
 import { STATE, SIM, MOTION, DELTA, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
 import { setupBackground } from './sim/background.js';
@@ -34,6 +34,7 @@ import { createClouds, updateClouds, applyCloudCover } from './weather/clouds.js
 import { updateFog } from './weather/fog.js';
 import { createRain, updateRain } from './weather/rain.js';
 import { initWetness, setWetness } from './weather/wet.js';
+import { createLightning } from './weather/lightning.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -60,6 +61,12 @@ const controls = createControls(camera, renderer.domElement);
 
 const lights = createLights();
 scene.add(lights.sun, lights.moon, lights.hemi);
+
+// Lightning (step 5b part 2): flashes, a visible bolt and thunder timing.
+const lightning = createLightning(scene, camera, { lights, skyState, clouds });
+lightning.onThunder(({ distance, intensity }) => {
+  console.log('[thunder]', 'distance', distance.toFixed(1), 'km', 'intensity', intensity.toFixed(2));
+});
 
 // Make sure the main lights cast real shadows (lights.js can also set this).
 lights.sun.castShadow = true;
@@ -226,6 +233,14 @@ function animate() {
   updateClouds();
   updateRain(camera.position, MOTION.elapsed);
   setWetness(STATE.wetness);
+
+  // Storm: pack up market stalls and raise umbrellas.
+  const stormAmt = Math.max(STATE.rain, STATE.weather === 'storm' ? 1 : 0);
+  const packed = smoothstep(stormAmt);
+  if (stalls.userData.setPackedUp) stalls.userData.setPackedUp(packed);
+  if (people.userData.setUmbrellas) people.userData.setUmbrellas(packed);
+
+  lightning.update();
   if (cars.userData.update) cars.userData.update(DELTA.motion);
   if (people.userData.update) people.userData.update(DELTA.motion);
   renderer.render(scene, camera);
