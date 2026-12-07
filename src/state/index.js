@@ -52,11 +52,13 @@ export const SEASON_CLIMATE = {
   winter: { meanTemp: -1, swing: 4, rainChance: 0.15, snowChance: 0.4 },
 };
 
-// Realistic daily temperature curve: coldest around 05:00, warmest around 15:00.
+// Realistic daily temperature curve: coldest at 05:00, warmest at 15:00.
+// A symmetric sine cannot have both a 05:00 trough and a 15:00 peak (that needs a
+// 10 h rise and a 14 h fall), so add a small harmonic to the 20 h phase.
 export function baselineTemperature(season = STATE.season, hour = STATE.hour) {
   const c = SEASON_CLIMATE[season] || SEASON_CLIMATE.spring;
-  const phase = ((hour - 9) / 24) * Math.PI * 2; // peak at 15:00, trough at 03:00
-  const curve = Math.sin(phase);
+  const phase = ((hour - 15) / 20) * Math.PI * 2; // peak 15:00, trough 05:00
+  const curve = Math.sin(phase) * 0.92 + Math.sin(phase * 2 + Math.PI) * 0.08;
   return c.meanTemp + c.swing * curve;
 }
 

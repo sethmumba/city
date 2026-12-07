@@ -2,7 +2,6 @@
 // Reads only STATE (season, seasonProgress, hour). No allocations in frame loop.
 import * as THREE from 'three';
 import { STATE } from '../state/index.js';
-import { COLOUR, CITY } from '../config.js';
 
 const _c = new THREE.Color();
 const _base = new THREE.Color();
@@ -14,9 +13,6 @@ const SEASON_FOLIAGE = {
   autumn: 0xc46a2a,   // orange
   winter: 0x4a4238,   // bare: dark brown (trunks stay, foliage ~0.1 scale)
 };
-
-// Blossom pink accent for spring (applied to some tree instances)
-const BLOSSOM_PINK = 0xf4c2c2;
 
 // Grass colours per season (linear blend)
 const GRASS_SEASON = {
@@ -43,18 +39,17 @@ function blendSeason(a, b, t) {
 }
 
 // Apply season colour to street trees (trees.userData.setFoliageColor)
-export function applySeasonToTrees(treesGroup, hour) {
+export function applySeasonToTrees(treesGroup) {
   if (!treesGroup || !treesGroup.userData?.setFoliageColor) return;
   const season = STATE.season;
   const prog = STATE.seasonProgress || 0;
   const nextIdx = (['spring', 'summer', 'autumn', 'winter'].indexOf(season) + 1) % 4;
   const next = ['spring', 'summer', 'autumn', 'winter'][nextIdx];
   const col = blendSeason(SEASON_FOLIAGE[season], SEASON_FOLIAGE[next], prog);
-  treesGroup.userData.setFoliageColor(col);
+  treesGroup.userData.setFoliageColor(col, STATE.snowDepth || 0);
 
   // Winter: scale foliage down to ~0.1 (bare trees)
   if (treesGroup.userData.setFoliageScale) {
-    const winterScale = season === 'winter' ? 0.1 : (season === 'autumn' && prog > 0.5 ? 0.5 : 1.0);
     // Smooth transition into/out of winter
     let scale = 1.0;
     if (season === 'winter') {
@@ -69,14 +64,12 @@ export function applySeasonToTrees(treesGroup, hour) {
 }
 
 // Apply season colour to park grass (parks grass mesh)
-let grassMeshRef = null;
 let grassMatRef = null;
 
 export function cacheParkGrass(parksGroup) {
   if (!parksGroup) return;
   parksGroup.traverse((o) => {
     if (o.isMesh && o.material && o.material.name === 'grass') {
-      grassMeshRef = o;
       grassMatRef = o.material;
     }
   });
@@ -97,7 +90,45 @@ export function getSeasonSunMultiplier() {
   return seasonSunMult(STATE.season);
 }
 
-// Apply park trees foliage colour (parks uses separate foliage meshes with instanceColor)
+// Apply park trees foliage colour (parks uses separate foliage meshes with instanceColor).
+// Base matrices and colours are captured once, then every call rebuilds from them:
+// scaling the stored matrix in place would compound each frame and destroy the crowns.
+const parkBase = new WeakMap();
+const _m4 = new THREE.Matrix4();
+const _pos = new THREE.Vector3();
+const _quat = new THREE.Quaternion();
+const _scl = new THREE.Vector3();
+const _col = new THREE.Color();
+const _hsl = { h: 0, s: 0, l: 0 };
+const SNOW_WHITE = new THREE.Color(0xe8eef2);
+
+const parkGeo = new WeakMap();
+function parkGeoBottom(o) {
+  let minY = parkGeo.get(o);
+  if (minY !== undefined) return minY;
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  minY = o.geometry.boundingBox.min.y;
+  parkGeo.set(o, minY);
+  return minY;
+}
+
+function parkBaseFor(o) {  let base = parkBase.get(o);
+  if (base) return base;
+  const count = o.count;
+  const mats = new Array(count);
+  const cols = new Array(count);
+  for (let i = 0; i < count; i++) {
+    mats[i] = new THREE.Matrix4();
+    o.getMatrixAt(i, mats[i]);
+    cols[i] = new THREE.Color();
+    if (o.instanceColor) cols[i].fromBufferAttribute(o.instanceColor, i);
+    else cols[i].setRGB(1, 1, 1);
+  }
+  base = { mats, cols };
+  parkBase.set(o, base);
+  return base;
+}
+
 export function applySeasonToParkTrees(parksGroup) {
   if (!parksGroup) return;
   const season = STATE.season;
@@ -105,6 +136,9 @@ export function applySeasonToParkTrees(parksGroup) {
   const nextIdx = (['spring', 'summer', 'autumn', 'winter'].indexOf(season) + 1) % 4;
   const next = ['spring', 'summer', 'autumn', 'winter'][nextIdx];
   const col = blendSeason(SEASON_FOLIAGE[season], SEASON_FOLIAGE[next], prog);
+  _col.setHex(col);
+  const seasonHue = _col.getHSL(_hsl).h;
+  const snowK = Math.max(0, Math.min(1, STATE.snowDepth || 0)) * 0.8;
 
   // Winter scale for park trees
   let scale = 1.0;
@@ -117,39 +151,31 @@ export function applySeasonToParkTrees(parksGroup) {
   }
 
   parksGroup.traverse((o) => {
-    if (o.isInstancedMesh && o.material && (o.material.name === 'leaf' || o.material.name === 'needle')) {
-      const base = new THREE.Color(col);
-      const count = o.count;
-      const instanceColor = o.instanceColor;
-      if (!instanceColor) return;
-      const tmp = new THREE.Color();
-      for (let i = 0; i < count; i++) {
-        tmp.fromBufferAttribute(instanceColor, i);
-        // Preserve per-instance brightness/hueShift, apply seasonal hue
-        const hsl = {};
-        tmp.getHSL(hsl);
-        const seasonal = new THREE.Color().setHSL(
-          base.getHSL(hsl).h, // seasonal hue
-          hsl.s, // keep saturation
-          hsl.l  // keep lightness
-        );
-        instanceColor.setXYZ(i, seasonal.r, seasonal.g, seasonal.b);
-      }
-      instanceColor.needsUpdate = true;
+    if (!o.isInstancedMesh || !o.material) return;
+    if (o.material.name !== 'leaf' && o.material.name !== 'needle') return;
+    const base = parkBaseFor(o);
+    // Local-space bottom of the crown geometry. Keeping the crown's world bottom
+    // fixed while it shrinks keeps it on its trunk instead of floating in mid air.
+    const geoMinY = parkGeoBottom(o);
+    const count = base.mats.length;
+    for (let i = 0; i < count; i++) {
+      // Recolour: keep the instance's own saturation and lightness, take the seasonal hue.
+      const c = base.cols[i];
+      c.getHSL(_hsl);
+      _col.setHSL(seasonHue, _hsl.s, _hsl.l);
+      if (snowK > 0) _col.lerp(SNOW_WHITE, snowK);
+      o.setColorAt(i, _col);
 
-      // Scale foliage for winter bare look
-      for (let i = 0; i < count; i++) {
-        const m = new THREE.Matrix4();
-        o.getMatrixAt(i, m);
-        const pos = new THREE.Vector3();
-        const quat = new THREE.Quaternion();
-        const scl = new THREE.Vector3();
-        m.decompose(pos, quat, scl);
-        scl.multiplyScalar(scale);
-        m.compose(pos, quat, scl);
-        o.setMatrixAt(i, m);
-      }
-      o.instanceMatrix.needsUpdate = true;
+      // Rebuild the matrix from the base, never from the previous result.
+      _m4.copy(base.mats[i]);
+      _m4.decompose(_pos, _quat, _scl);
+      const bottom = _pos.y + geoMinY * _scl.y;   // world y of the crown's lowest point
+      _scl.multiplyScalar(scale);
+      _pos.y = bottom - geoMinY * _scl.y;         // put that point back where it was
+      _m4.compose(_pos, _quat, _scl);
+      o.setMatrixAt(i, _m4);
     }
+    if (o.instanceColor) o.instanceColor.needsUpdate = true;
+    o.instanceMatrix.needsUpdate = true;
   });
 }

@@ -380,11 +380,16 @@ export function createTrees() {
 
   // Foliage colour lives in instanceColor (seasons). Each tree keeps its own
   // brightness and a small hue shift so no two trees match exactly.
+  // snowFactor (0..1) whitens the crown for snow cover. It is applied here, on top of
+  // the true seasonal colour, so it never fights the per-frame seasonal recolour.
+  const SNOW_WHITE = new THREE.Color(0xe8eef2);
   const tmp = new THREE.Color();
-  const setFoliageColor = (hex) => {
+  const setFoliageColor = (hex, snowFactor = 0) => {
     const base = new THREE.Color(hex);
+    const snowK = Math.max(0, Math.min(1, snowFactor)) * 0.8;
     for (let i = 0; i < brightness.length; i++) {
       tmp.copy(base).offsetHSL(hueShift[i], 0, 0).multiplyScalar(brightness[i]);
+      if (snowK > 0) tmp.lerp(SNOW_WHITE, snowK);
       foliageIM.setColorAt(i, tmp);
     }
     if (foliageIM.instanceColor) foliageIM.instanceColor.needsUpdate = true;
@@ -392,18 +397,27 @@ export function createTrees() {
   };
   setFoliageColor(BASE_FOLIAGE);
 
-  // Seasonal foliage scale: winter = 0.1 (bare), other seasons = 1.0
-  const foliageBaseScales = foliageMatrices.map((m) => {
-    const s = new THREE.Vector3();
-    m.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
-    return s.clone();
-  });
+  // Seasonal foliage scale: winter = 0.1 (bare), other seasons = 1.0.
+  // Rebuild from an untouched base matrix every call: Matrix4.scale() multiplies,
+  // so mutating the stored matrix each frame would compound and blow up the crowns.
+  const foliageBaseMatrices = foliageMatrices.map((m) => m.clone());
+  const _fs = new THREE.Vector3();
+  const _fp = new THREE.Vector3();
+  const _fq = new THREE.Quaternion();
+  const _fbase = new THREE.Vector3();
+  // Lowest point of the crown in its own space. Shrinking about this point keeps the
+  // crown resting on the trunk instead of lifting off it.
+  crownGeo.computeBoundingBox();
+  const crownMinY = crownGeo.boundingBox.min.y;
   const setFoliageScale = (scale) => {
-    for (let i = 0; i < foliageMatrices.length; i++) {
-      const m = foliageMatrices[i];
-      const base = foliageBaseScales[i];
-      m.scale(base.x * scale, base.y * scale, base.z * scale);
-      foliageIM.setMatrixAt(i, m);
+    for (let i = 0; i < foliageBaseMatrices.length; i++) {
+      // Rebuild from the untouched base so repeated calls never compound.
+      foliageBaseMatrices[i].decompose(_fbase, _fq, _fs);
+      const bottom = _fbase.y + crownMinY * _fs.y; // world y of the low point, before scaling
+      _fs.multiplyScalar(scale);
+      _fp.set(_fbase.x, bottom - crownMinY * _fs.y, _fbase.z);
+      foliageMatrices[i].compose(_fp, _fq, _fs);
+      foliageIM.setMatrixAt(i, foliageMatrices[i]);
     }
     foliageIM.instanceMatrix.needsUpdate = true;
   };

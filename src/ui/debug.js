@@ -168,7 +168,7 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
   preset('Heavy rain', 1, 0, 0, 0.2, 0.5, 1, 1);
   preset('Storm', 1, 0.3, 0, 0.2, 0.8, 1, 1);
   preset('Winter snow', 1, 0.3, 0, 0.3, 0.3, 0, 1, 0.8, 0.6, 'winter');
-  preset('Autumn', 0.5, 0.2, 0, 0.8, 0.2, 0, 0, 0, 'autumn');
+  preset('Autumn', 0.5, 0.2, 0, 0.8, 0.2, 0, 0, 0, 0, 'autumn');
 
   // Lightning button: fire one strike by forcing STATE.lightning and
   // incrementing lightningStrikes (weather.js edge-detects the change).

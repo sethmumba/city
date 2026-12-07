@@ -1,6 +1,0 @@
-C:\dev\CITY\CLAUDE.md
-C:\dev\CITY\INSTRUCTIONS.md
-C:\dev\CITY\TODO.md
-C:\dev\CITY\WORLD.md
-C:\dev\CITY\index.html
-C:\dev\CITY\memory\step-4c-people.md

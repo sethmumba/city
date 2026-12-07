@@ -43,6 +43,7 @@ const S0 = 2.0;            // m standstill gap
 const T_HEAD = 1.4;        // s time headway
 const FRONT_STOP_GAP = 1;  // m: stopped car's front rests this far before the stop line
 const RED_BRAKE = 4;       // m/s^2 smooth decel on red / amber stop
+const STOP_LINE_SAMPLE = 6; // m upstream of the line where the signal is remembered
 const TURN_SPEED = { left: 6, right: 7 };
 const MAX_STEP = 0.05;     // s per physics sub-step
 const MAX_SUBSTEPS = 8;
@@ -63,6 +64,9 @@ const quat = new THREE.Quaternion();
 const pos = new THREE.Vector3();
 const color = new THREE.Color();
 const one = new THREE.Vector3(1, 1, 1);
+const zeroScale = new THREE.Vector3(0, 0, 0);
+const hiddenMatrix = new THREE.Matrix4();
+hiddenMatrix.compose(new THREE.Vector3(0, 0, 0), new THREE.Quaternion(), zeroScale);
 const nightOut = { windowFactor: 0, lampFactor: 0 };
 const pA = { x: 0, z: 0 }, pB = { x: 0, z: 0 };
 
@@ -174,23 +178,6 @@ export function createCars({ signals = null } = {}) {
 
   function getStats() { return { ...stats, stuckLog: stuckLog.slice() }; }
 
-  // Distance from the car's front bumper to the end of its current edge (stop line).
-  // c.dist is the front-bumper position along the edge (gap maths subtracts length).
-  function frontToLine(c) {
-    return edgeData.get(c.edge).total - c.dist;
-  }
-
-  // Free space (bumper gap) ahead of car c along its edge, in metres. Infinity if none ahead.
-  function freeSpaceAhead(c) {
-    let best = Infinity;
-    for (const o of cars) {
-      if (o === c || o.edge !== c.edge || o.dist <= c.dist) continue;
-      const g = o.dist - o.length - c.dist;
-      if (g < best) best = g;
-    }
-    return best;
-  }
-
   // Free space (m) in the exit lane(s) of the intersection the car is about to enter.
   // c.next must be a turn edge. Looks at each straight edge leaving that intersection
   // and reports the largest clear distance from the intersection exit to the next car
@@ -205,7 +192,7 @@ export function createCars({ signals = null } = {}) {
       // nearest car ahead on this exit straight, measured from its start (intersection exit)
       let nearest = d.total;
       for (const o of cars) {
-        if (o.edge !== ex || o.dist <= 0) continue;
+        if (!o.active || o.edge !== ex || o.dist <= 0) continue;
         if (o.dist < nearest) nearest = o.dist;
       }
       if (nearest > best) best = nearest;
@@ -268,7 +255,7 @@ export function createCars({ signals = null } = {}) {
       type, edge: e, prev: null, next: pickNext(e), dist,
       maxSpeed, speed: maxSpeed * 0.7, acc: 0, length: s.l, color: pickColor(),
       heading: null, yawRate: 0, roll: 0, pitch: 0, braking: false, x: p.x, z: p.z,
-      committed: false,
+      committed: false, active: true, hidden: false,
     });
     spawnPts.push(p);
     return true;
@@ -299,7 +286,10 @@ export function createCars({ signals = null } = {}) {
   function accelFor(c) {
     const d = edgeData.get(c.edge);
     const v = c.speed;
-    let v0 = c.maxSpeed;
+    // Weather slows the whole fleet (rain, snow, fog, ice) and deep traffic thins it.
+    const weatherCap = c.maxSpeed * STATE.speedFactor;
+    c.v0 = Math.max(MIN_SPEED * 0.5, weatherCap);
+    let v0 = c.v0;
     if (c.edge.type === 'turn') v0 = Math.min(v0, TURN_SPEED[c.edge.turn] || v0);
     let a = idm(v, v0, Infinity, 0);
 
@@ -310,9 +300,10 @@ export function createCars({ signals = null } = {}) {
       if (o === c) continue;
       let g;
       if (o.edge === c.edge) {
-        if (o.dist <= c.dist) continue;
+        if (o.dist <= c.dist || !o.active) continue;
         g = o.dist - o.length - c.dist;
       } else if (o.edge === c.next) {
+        if (!o.active) continue;
         g = d.total - c.dist + o.dist - o.length;
       } else continue;
       if (g < gap) { gap = g; vl = o.speed; }
@@ -328,6 +319,8 @@ export function createCars({ signals = null } = {}) {
       }
       // traffic signal at the stop line
       const sig = signalsRef ? signalAtStopLine(c.edge) : null;
+      // Remember the signal seen while still upstream of the line, for the red-run check.
+      if (sig && toLine > STOP_LINE_SAMPLE) c.lineSignal = sig;
             if (sig) {
         const state = sig;
         let stop = false;
@@ -381,12 +374,32 @@ export function createCars({ signals = null } = {}) {
     }
     if (!(dt > 0)) return;
 
+    // Traffic density (0..1 from the weather/commute model) decides how many cars drive.
+    // Cars that turn off keep their place but are parked off-screen and ignored.
+    const wantActive = Math.round(MAX_CARS * Math.min(1, STATE.trafficDensity));
+    let activeCount = 0;
+    for (const c of cars) {
+      if (c.active) { activeCount++; if (activeCount > wantActive) c.active = false; }
+    }
+    if (activeCount < wantActive) {
+      for (const c of cars) {
+        if (!c.active) { c.active = true; activeCount++; if (activeCount >= wantActive) break; }
+      }
+    }
+
+    for (const c of cars) if (!c.active) {
+      bodyIMs[c.type].setMatrixAt(c.instIdx, hiddenMatrix);
+      headIMs[c.type].setMatrixAt(c.instIdx, hiddenMatrix);
+      tailIMs[c.type].setMatrixAt(c.instIdx, hiddenMatrix);
+    }
+
     // physics in small sub-steps so high sim speeds stay stable
     const steps = Math.min(MAX_SUBSTEPS, Math.max(1, Math.ceil(dt / MAX_STEP)));
     const h = dt / steps;
     for (let s = 0; s < steps; s++) {
-      for (const c of cars) c.acc = accelFor(c);
+      for (const c of cars) c.acc = c.active ? accelFor(c) : 0;
       for (const c of cars) {
+        if (!c.active) continue;
         const prevEdge = c.edge;
         const prevDist = c.dist;
         c.speed = Math.max(0, c.speed + c.acc * h);
@@ -399,11 +412,12 @@ export function createCars({ signals = null } = {}) {
             continue;
           }
           // Crossing a stop line at the end of a straight edge: check red-light running.
-          // A car that was too close to stop when the light turned red (committed) may
-          // finish crossing; that is not a violation. Only a car that enters on red counts.
+          // Use the signal state recorded while the car was still approaching the line
+          // (see accelFor), not the state at the moment it crosses. A car that entered on
+          // green and then queued inside the intersection is not a violator.
           if (prevEdge.type === 'straight') {
-            const state = signalAtStopLine(prevEdge);
-            if (state === 'red' && !c.committed) stats.redCrossings++;
+            if (c.lineSignal === 'red' && !c.committed) stats.redCrossings++;
+            c.lineSignal = undefined;
           }
           c.dist -= d.total;
           c.prev = c.edge;
@@ -417,6 +431,7 @@ export function createCars({ signals = null } = {}) {
     const cnt = { car: 0, van: 0, bus: 0 };
     const brakeN = { car: 0, van: 0, bus: 0 };
     for (const c of cars) {
+      if (!c.active) { c.braking = false; continue; }
       pathPoint(c, c.length * 0.2, pA);   // front axle
       pathPoint(c, c.length * 0.8, pB);   // rear axle
       const heading = Math.atan2(pA.x - pB.x, pA.z - pB.z);
@@ -459,7 +474,9 @@ export function createCars({ signals = null } = {}) {
       checkTimer = 0;
       let close = 0, overlaps = 0;
       for (let i = 0; i < cars.length; i++) {
+        if (!cars[i].active) continue;
         for (let j = i + 1; j < cars.length; j++) {
+          if (!cars[j].active) continue;
           const dist = Math.hypot(cars[i].x - cars[j].x, cars[i].z - cars[j].z);
           if (dist < 3) close++;
           // Overlap: two cars on the same edge whose bumpers penetrate (negative gap).

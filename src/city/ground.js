@@ -651,6 +651,21 @@ export function createGround() {
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const WATER_BASE = new THREE.Color(0x1f3d4a);
   const WATER_BROWN = new THREE.Color(0x3d3222);
+  const ICE_COLOUR = new THREE.Color(0xcfdde8);
+  const WATER_ROUGH = 0.1;
+  const ICE_ROUGH = 0.35;
+  let iceAmount = 0;
+  // ---- ice (setIce(amount)) ----
+  // Ice whitens the water and raises its roughness. Rebuilt from the base colour
+  // every call so it thaws cleanly. Snow-covered/less glossy as it thickens.
+  const setIce = (amount) => {
+    iceAmount = clamp01(amount);
+    waterMat.color.copy(WATER_BASE)
+      .lerp(WATER_BROWN, clamp01(riverLevel * 0.8))
+      .lerp(ICE_COLOUR, iceAmount * 0.9);
+    waterMat.roughness = WATER_ROUGH + (ICE_ROUGH - WATER_ROUGH) * iceAmount;
+    waterMat.opacity = 0.86 + 0.12 * iceAmount;
+  };
   // ---- river level (setRiver(level)) ----
   // Water surface y = waterY + riverLevel * 1.5, smoothed, clamped so it never
   // reaches the sidewalks (top 0.17). Colour browner and normals faster as it rises.
@@ -667,7 +682,8 @@ export function createGround() {
     foamS.position.y = riverSmoothed + 0.02;
 
     // browner as it rises
-    waterMat.color.copy(WATER_BASE).lerp(WATER_BROWN, clamp01(level * 0.8));
+    waterMat.color.copy(WATER_BASE).lerp(WATER_BROWN, clamp01(level * 0.8)).lerp(ICE_COLOUR, iceAmount * 0.9);
+    waterMat.roughness = WATER_ROUGH + (ICE_ROUGH - WATER_ROUGH) * iceAmount;
   };
 
   // Embankment walls along z = riverZ0 and z = riverZ1, bed up to sidewalk top.
@@ -708,6 +724,7 @@ export function createGround() {
   };
 
   g.userData.setRiver = setRiver;
+  g.userData.setIce = setIce;
 
   return g;
 }

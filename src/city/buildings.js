@@ -14,8 +14,8 @@
 //  - Roofs have vertex colours: solar panels, green roofs with shrubs, roof lights, plant.
 //  - Large-scale sky reflection streaks across glass, rain streaks, corner occlusion.
 //  - Textures use LOCAL seeded PRNGs so they never disturb the shared rand() stream.
-//  - Optional helpers: createSkyEnvironment(renderer) for glass reflections and
-//    group.userData.setNight(t) to switch on lit windows, signs, LEDs and beacons.
+//  - Optional helper: group.userData.setNight(t) to switch on lit windows, signs, LEDs
+//    and beacons.
 
 import * as THREE from 'three';
 import { CITY, rand } from '../config.js';
@@ -760,55 +760,6 @@ function buildRoofGeometry(district, s, h, rng, style) {
     if (rng() < 0.7) { const [x, z] = cells[nUnits + 1]; solarArray(x, z); }
   }
   return { geo: mergeGeometries(parts), beacons };
-}
-
-// ---- optional: sky environment for glass reflections ------------------------
-// Usage: scene.environment = createSkyEnvironment(renderer);
-//        scene.environmentIntensity = 0.6; // if your three.js version has it
-
-export function createSkyEnvironment(renderer, opts = {}) {
-  const sunPos = opts.sun || [-20, 30, 12];
-  const envScene = new THREE.Scene();
-  const geo = new THREE.SphereGeometry(50, 32, 16);
-  const pos = geo.attributes.position;
-  const colours = new Float32Array(pos.count * 3);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i) / 50; // -1..1
-    if (y > 0) {
-      const k = Math.pow(y, 0.6); // hazy horizon rising to deeper blue
-      c.setRGB(0.92 - 0.55 * k, 0.94 - 0.38 * k, 0.97 - 0.1 * k);
-    } else c.setRGB(0.3 + 0.1 * y, 0.3 + 0.1 * y, 0.32 + 0.1 * y); // ground bounce
-    colours.set([c.r, c.g, c.b], i * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
-  envScene.add(new THREE.Mesh(geo, skyMat));
-
-  // a few soft cloud puffs so tall glass catches varied reflections
-  const crng = mulberry32(55);
-  const cloudGeo = new THREE.SphereGeometry(8, 12, 8);
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  for (let i = 0; i < 7; i++) {
-    const a = crng() * Math.PI * 2, el = 0.25 + crng() * 0.5;
-    const cloud = new THREE.Mesh(cloudGeo, cloudMat);
-    cloud.position.set(Math.cos(a) * 36 * Math.cos(el), 36 * Math.sin(el), Math.sin(a) * 36 * Math.cos(el));
-    cloud.scale.set(2.2, 0.45, 1);
-    cloud.lookAt(0, 0, 0);
-    envScene.add(cloud);
-  }
-
-  const sunGeo = new THREE.SphereGeometry(5, 16, 8);
-  const sunMat = new THREE.MeshBasicMaterial({ color: 0xfff2d0 });
-  const sun = new THREE.Mesh(sunGeo, sunMat);
-  sun.position.set(sunPos[0], sunPos[1], sunPos[2]);
-  envScene.add(sun);
-
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const rt = pmrem.fromScene(envScene, 0.04);
-  pmrem.dispose();
-  for (const d of [geo, cloudGeo, sunGeo, skyMat, cloudMat, sunMat]) d.dispose();
-  return rt.texture;
 }
 
 // ---- verification: within block + no overlaps ------------------------------

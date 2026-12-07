@@ -55,9 +55,10 @@ function makeStripe([a, b]) {
   // cloth weave and speckle
   ctx.fillStyle = 'rgba(0,0,0,0.05)';
   for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1);
+  const rnd = mulberry32(5150); // seeded cloth speckle
   for (let i = 0; i < 700; i++) {
-    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
-    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(rnd() * 256, rnd() * 256, 2, 2);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

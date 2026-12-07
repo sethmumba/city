@@ -7,8 +7,6 @@ import { STATE, MOTION } from '../state/index.js';
 import { COLOUR, CITY, smoothstep } from '../config.js';
 
 const _c = new THREE.Color();
-const _base = new THREE.Color();
-const _tmpColor = new THREE.Color();
 
 // Snow cover target colour (slightly blue-tinted white)
 const SNOW_COVER = new THREE.Color(0xe8eef2);
@@ -194,16 +192,12 @@ export function updateSnow(cameraTarget, time) {
 }
 
 // ---- Snow cover on surfaces ----
-// Cached materials (set by initSnowCover)
+// Cached materials (set by initSnowCover). Roads, sidewalks, roofs and facades are
+// handled by wet.js, so only these snow-only surfaces are cached here.
 let cached = {
-  road: null,
-  sidewalk: null,
-  roof: null,
-  facade: [],
-  treeFoliage: null,      // street tree foliage material (for roughness)
-  treeFoliageIM: null,    // street tree foliage InstancedMesh (for instanceColor)
-  parkTreeLeafIM: null,   // park leaf tree InstancedMesh
-  parkTreeNeedleIM: null, // park conifer InstancedMesh
+  treeFoliage: null,      // street tree foliage material (roughness only)
+  parkTreeLeafIM: null,   // park leaf tree InstancedMesh (material roughness)
+  parkTreeNeedleIM: null, // park conifer InstancedMesh (material roughness)
   grass: null,
 };
 let snowReady = false;
@@ -211,58 +205,39 @@ let lastSnowDepth = -1;
 
 // Per-surface snow blend factors (0 = no snow, 1 = fully white)
 const SNOW_BLEND = {
-  road: 0.4,       // roads are ploughed, stay darker
-  sidewalk: 0.95,
-  roof: 0.95,
-  facade: 0.0,     // never whiten windows/facades
   treeFoliage: 0.8,
   grass: 0.9,
 };
 
 function applySnowCover(material, snowFactor, blend) {
   if (!material) return;
-  const k = snowFactor * blend;
-  if (k <= 0) return;
-
-  // Blend color toward snow cover
-  _base.copy(material.color);
-  _c.copy(_base).lerp(SNOW_COVER, k);
-  material.color.copy(_c);
-
-  // Increase roughness
-  const rough = Number.isFinite(material.roughness) ? material.roughness : 0.9;
-  material.roughness = rough + (SNOW_ROUGH - rough) * k * 0.5;
-}
-
-function applySnowToInstancedFoliage(im, snowFactor, blend) {
-  if (!im || !im.instanceColor) return;
-  const k = snowFactor * blend;
-  if (k <= 0) return;
-  const count = im.count;
-  for (let i = 0; i < count; i++) {
-    _tmpColor.fromBufferAttribute(im.instanceColor, i);
-    _tmpColor.lerp(SNOW_COVER, k);
-    im.instanceColor.setXYZ(i, _tmpColor.r, _tmpColor.g, _tmpColor.b);
+  if (!material.userData) material.userData = {};
+  if (!material.userData.drySnow) {
+    material.userData.drySnow = {
+      color: material.color ? material.color.clone() : new THREE.Color(0xffffff),
+      rough: Number.isFinite(material.roughness) ? material.roughness : 0.9,
+    };
   }
-  im.instanceColor.needsUpdate = true;
+  const dry = material.userData.drySnow;
+  const k = snowFactor * blend;
+
+  // Rebuild from the stored dry look every call: lerping the current colour would
+  // whiten further on each update and could never melt back.
+  _c.copy(dry.color).lerp(SNOW_COVER, k);
+  material.color.copy(_c);
+  material.roughness = dry.rough + (SNOW_ROUGH - dry.rough) * k * 0.5;
 }
 
 export function initSnowCover(roadsGroup, buildingsGroup, treesGroup, parksGroup) {
-  const ru = roadsGroup?.userData || {};
-  const bu = buildingsGroup?.userData || {};
+  // Roads, sidewalks, roofs and facades are owned by wet.js (wet + snow + ice in one
+  // place, from one stored dry look). Only cache the separate snow surfaces here.
 
-  cached.road = ru.roadMat || null;
-  cached.sidewalk = ru.sidewalkMat || null;
-  cached.roof = bu.roofMaterial || null;
-  cached.facade = Array.isArray(bu.facadeMaterials) ? bu.facadeMaterials.filter(Boolean) : [];
-
-  // Street tree foliage InstancedMesh (for instanceColor snow blending)
+  // Street tree foliage material (roughness only; instance colours come from seasons.js)
   if (treesGroup?.userData?.foliageIM) {
-    cached.treeFoliageIM = treesGroup.userData.foliageIM;
-    cached.treeFoliage = treesGroup.userData.foliageIM.material; // for roughness
+    cached.treeFoliage = treesGroup.userData.foliageIM.material;
   }
 
-  // Park tree foliage InstancedMeshes
+  // Park foliage materials (roughness) and grass colour
   if (parksGroup) {
     parksGroup.traverse((o) => {
       if (o.isInstancedMesh && o.material && o.material.name === 'leaf') {
@@ -288,27 +263,14 @@ export function setSnowCover(depth) {
   if (Math.abs(snowFactor - lastSnowDepth) < 0.005 && !(snowFactor === 0 || snowFactor === 1)) return;
   lastSnowDepth = snowFactor;
 
-  // Regular materials (roads, sidewalks, roofs, facades, grass)
-  applySnowCover(cached.road, snowFactor, SNOW_BLEND.road);
-  applySnowCover(cached.sidewalk, snowFactor, SNOW_BLEND.sidewalk);
-  applySnowCover(cached.roof, snowFactor, SNOW_BLEND.roof);
-  for (const m of cached.facade) applySnowCover(m, snowFactor, SNOW_BLEND.facade);
+  // Park grass turns white; roads, sidewalks and roofs are handled by wet.js.
   applySnowCover(cached.grass, snowFactor, SNOW_BLEND.grass);
 
-  // Instanced foliage with instanceColor (street trees + park trees)
-  // Also apply roughness change to their materials
-  if (cached.treeFoliageIM) {
-    applySnowToInstancedFoliage(cached.treeFoliageIM, snowFactor, SNOW_BLEND.treeFoliage);
-    applySnowCover(cached.treeFoliage, snowFactor, SNOW_BLEND.treeFoliage); // roughness
-  }
-  if (cached.parkTreeLeafIM) {
-    applySnowToInstancedFoliage(cached.parkTreeLeafIM, snowFactor, SNOW_BLEND.treeFoliage);
-    applySnowCover(cached.parkTreeLeafIM.material, snowFactor, SNOW_BLEND.treeFoliage);
-  }
-  if (cached.parkTreeNeedleIM) {
-    applySnowToInstancedFoliage(cached.parkTreeNeedleIM, snowFactor, SNOW_BLEND.treeFoliage);
-    applySnowCover(cached.parkTreeNeedleIM.material, snowFactor, SNOW_BLEND.treeFoliage);
-  }
+  // Foliage materials: roughness only. Their colours are rebuilt by seasons.js,
+  // which also applies the snow whitening.
+  if (cached.treeFoliage) applySnowCover(cached.treeFoliage, snowFactor, SNOW_BLEND.treeFoliage);
+  if (cached.parkTreeLeafIM) applySnowCover(cached.parkTreeLeafIM.material, snowFactor, SNOW_BLEND.treeFoliage);
+  if (cached.parkTreeNeedleIM) applySnowCover(cached.parkTreeNeedleIM.material, snowFactor, SNOW_BLEND.treeFoliage);
 }
 
 export function disposeSnow() {

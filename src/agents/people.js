@@ -207,6 +207,27 @@ export function createPeople() {
     };
   });
 
+  // ---- umbrellas (one instanced canopy, shown for a share of people in rain) ----
+  const UMB_COLOURS = [0x2a2f36, 0x3a2a2a, 0x243a30, 0x2c3350, 0x555049, 0x6a2a2a];
+  const umbGeo = new THREE.ConeGeometry(0.62, 0.26, 12, 1, true);
+  umbGeo.translate(0, 0.1, 0);
+  const umbMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.7, metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  const umbrellaIM = new THREE.InstancedMesh(umbGeo, umbMat, MAX_PEOPLE);
+  umbrellaIM.frustumCulled = false;
+  umbrellaIM.castShadow = false;
+  umbrellaIM.receiveShadow = false;
+  umbrellaIM.count = 0;
+  // pre-seed the instance colours
+  const _umbC = new THREE.Color();
+  _umbC.setHex(UMB_COLOURS[0]);
+  for (let i = 0; i < MAX_PEOPLE; i++) umbrellaIM.setColorAt(i, _umbC);
+  if (umbrellaIM.instanceColor) umbrellaIM.instanceColor.needsUpdate = true;
+  group.add(umbrellaIM);
+  let umbrellaLevel = 0;
+
   // ---- spawn ----------------------------------------------------------------
   for (const person of people) {
     const variant = VARIANTS[person.vi];
@@ -237,6 +258,10 @@ export function createPeople() {
     person.bank = 0;
     person.look = 0;
     person.corner = 0;
+    // Umbrella: a fixed random decides whose canopy appears as the rain level rises.
+    person.umb = rand();
+    person.umbCol = UMB_COLOURS[Math.floor(rand() * UMB_COLOURS.length)];
+    person.umbY = CITY.sidewalkY + (rg.dims.h || 1.8) + 0.32;
 
     const top = tint(pick(TOP_PALETTES[variant.tops]));
     const bottom = tint(pick(BOTTOM_PALETTES[variant.bottoms]), 0.08, 0.08);
@@ -271,7 +296,9 @@ export function createPeople() {
   let targetDensity = 1;
   let clock = 0;
   group.userData.setDensity = (d) => { targetDensity = Math.min(1, Math.max(0, d)); };
-  group.userData.setUmbrellas = () => { }; // hook for a later step
+  group.userData.setUmbrellas = (amount) => {
+    umbrellaLevel = Math.min(1, Math.max(0, Number.isFinite(amount) ? amount : 0));
+  };
 
   function samplePerson(person, out) {
     const s = person.dir > 0 ? person.s : person.path.len - person.s;
@@ -474,6 +501,25 @@ export function createPeople() {
       if (rg.shin) { rg.shin.count = rg.vis * 2; rg.shin.instanceMatrix.needsUpdate = true; }
       if (rg.fore) { rg.fore.count = rg.vis * 2; rg.fore.instanceMatrix.needsUpdate = true; }
       if (rg.head) { rg.head.count = rg.vis; rg.head.instanceMatrix.needsUpdate = true; }
+    }
+
+    // Umbrellas over the visible people whose fixed random falls under the rain level.
+    let umbN = 0;
+    if (umbrellaLevel > 0.01) {
+      for (let i = 0; i < shown && umbN < MAX_PEOPLE; i++) {
+        const person = people[i];
+        if (person.umb > umbrellaLevel) continue;
+        // Canopy sits above the head, following the walker's current position.
+        _umbC.setHex(person.umbCol);
+        umbrellaIM.setColorAt(umbN, _umbC);
+        B.identity().setPosition(px[i], person.umbY, pz[i]);
+        umbrellaIM.setMatrixAt(umbN++, B);
+      }
+    }
+    umbrellaIM.count = umbN;
+    if (umbN > 0) {
+      umbrellaIM.instanceMatrix.needsUpdate = true;
+      if (umbrellaIM.instanceColor) umbrellaIM.instanceColor.needsUpdate = true;
     }
   };
 

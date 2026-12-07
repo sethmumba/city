@@ -181,23 +181,25 @@ document.body.appendChild(renderer.domElement);
 
 // Apply lighting for the current hour. Sky and lighting read STATE only.
 const nightOut = { windowFactor: 0, lampFactor: 0 };
+// The tree/grass seasonal calls walk every instance, so run them only when the
+// season look actually changes (season or its progress, coarse enough to stay smooth).
+let lastSeasonKey = '';
 function applyHour() {
   // Seasonal sun multiplier (winter 0.85, summer 1.0)
   const seasonMult = getSeasonSunMultiplier();
 
   updateLights(lights, STATE.hour, camera);
-  // Apply seasonal multiplier to sun intensity
-  lights.sun.intensity *= seasonMult;
   applyCloudCover(lights, STATE.hour, STATE.cloudCover, STATE.rain);
+  // applyCloudCover assigns sun.intensity, so fold the seasonal multiplier in after it.
+  lights.sun.intensity *= seasonMult;
 
   // Fog colour matches the horizon colour at every hour; set initially for noon.
-  const horizonHex = lightingAt(STATE.hour).horizon;
-  const fogHorizon = updateFog(scene, horizonHex);
+  const look = lightingAt(STATE.hour); // one interpolated keyframe per frame
+  const fogHorizon = updateFog(scene, look.horizon);
   if (scene.fog) scene.fog.color.copy(fogHorizon);
 
-  updateFog(scene, lightingAt(STATE.hour).horizon);
   updateSky(skyState, STATE.hour, scene, fogHorizon);
-  scene.environmentIntensity = lightingAt(STATE.hour).envIntensity;
+  scene.environmentIntensity = look.envIntensity;
   nightFactors(STATE.hour, nightOut);
   buildings.userData.setNight(nightOut.windowFactor);
   streetlights.userData.setNight(nightOut.lampFactor);
@@ -208,10 +210,15 @@ function applyHour() {
   shops.userData.setOpen(open, nightOut.windowFactor);
   people.userData.setDensity(STATE.peopleDensity);
 
-  // Seasonal look: trees and grass
-  applySeasonToTrees(trees, STATE.hour);
-  applySeasonToGrass();
-  applySeasonToParkTrees(parks);
+  // Seasonal look: trees and grass. This walks every tree instance, so only run it
+  // when the season or its progress actually changes (about every 0.5 sim hour).
+  const seasonKey = `${STATE.season}|${((STATE.seasonProgress || 0) * 200) | 0}|${((STATE.snowDepth || 0) * 100) | 0}`;
+  if (seasonKey !== lastSeasonKey) {
+    lastSeasonKey = seasonKey;
+    applySeasonToTrees(trees);
+    applySeasonToGrass();
+    applySeasonToParkTrees(parks);
+  }
 }
 
 applyHour();
@@ -227,8 +234,9 @@ let last = performance.now();
 setupBackground({
   step: (d) => {
     advance(d);
+    // Weather runs on the sim clock, so it must keep advancing while hidden too.
+    updateWeather(DELTA.sim);
     applyHour();
-    // If you add a weather update call in animate(), call it here too.
   },
   onVisible: () => { last = performance.now(); },
 });
@@ -251,10 +259,14 @@ function animate() {
   controls.update();
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
+  if (ground.userData.setIce) ground.userData.setIce(STATE.ice);
+  if (parks.userData.setIce) parks.userData.setIce(STATE.ice);
+  if (trees.userData.update) trees.userData.update(MOTION.elapsed);
+  if (parks.userData.update) parks.userData.update(MOTION.elapsed);
   updateClouds();
-  updateRain(camera.position, MOTION.elapsed);
-  updateSnow(camera.position, MOTION.elapsed);
-  setWetness(STATE.wetness);
+  updateRain(controls.target, MOTION.elapsed);
+  updateSnow(controls.target, MOTION.elapsed);
+  setWetness(STATE.wetness, STATE.snowDepth, STATE.ice);
   setSnowCover(STATE.snowDepth);
 
   // Storm: pack up market stalls and raise umbrellas.

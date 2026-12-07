@@ -137,13 +137,14 @@ function wrapDraw(size, fn) {
 
 function makeGrassTexture() {
   return makeTileTexture(256, (ctx, size) => {
+    const rnd = makeRng(9111);   // seeded so the city is identical after every reload
     ctx.fillStyle = 'rgb(205,205,205)';
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 3500; i++) {
-      const x = Math.random() * size, y = Math.random() * size;
-      const len = 4 + Math.random() * 7;
-      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.3;
-      const v = (140 + Math.random() * 115) | 0;
+      const x = rnd() * size, y = rnd() * size;
+      const len = 4 + rnd() * 7;
+      const ang = -Math.PI / 2 + (rnd() - 0.5) * 1.3;
+      const v = (140 + rnd() * 115) | 0;
       ctx.strokeStyle = `rgba(${v},${v},${v},0.55)`;
       ctx.lineWidth = 1;
       wrapDraw(size, (dx, dy) => {
@@ -158,12 +159,13 @@ function makeGrassTexture() {
 
 function makeGravelTexture() {
   return makeTileTexture(256, (ctx, size) => {
+    const rnd = makeRng(9127);
     ctx.fillStyle = 'rgb(200,200,200)';
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 2600; i++) {
-      const x = Math.random() * size, y = Math.random() * size;
-      const r = 0.7 + Math.random() * 1.8;
-      const v = (120 + Math.random() * 135) | 0;
+      const x = rnd() * size, y = rnd() * size;
+      const r = 0.7 + rnd() * 1.8;
+      const v = (120 + rnd() * 135) | 0;
       ctx.fillStyle = `rgba(${v},${v},${v},0.85)`;
       wrapDraw(size, (dx, dy) => {
         ctx.beginPath();
@@ -972,6 +974,17 @@ export function createParks() {
     windTime.value = t;
     waterNormal.offset.set(t * 0.012, t * 0.007);
     waterNormal2.offset.set(-t * 0.019, t * 0.011);
+  };
+
+  // Ice on the pond: whitens the water and raises its roughness. Rebuilt from the
+  // base colour each call so it thaws back. The pond is a single shared waterMat.
+  const POND_BASE = new THREE.Color(0x2b4452);
+  const POND_ICE = new THREE.Color(0xcfdde8);
+  const POND_ROUGH = 0.04;
+  group.userData.setIce = (amount) => {
+    const k = Math.max(0, Math.min(1, amount));
+    waterMat.color.copy(POND_BASE).lerp(POND_ICE, k * 0.9);
+    waterMat.roughness = POND_ROUGH + (0.35 - POND_ROUGH) * k;
   };
 
   console.log('[parks]',

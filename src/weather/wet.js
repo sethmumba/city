@@ -7,8 +7,7 @@
 // main.js passes the STATE values each frame. Reads nothing from STATE itself.
 //
 //   initWetness(roadsGroup, buildingsGroup);
-//   setWetness(STATE.wetness, STATE.snowDepth, STATE.ice); // snowDepth and ice are optional
-//
+//   setWetness(STATE.wetness, STATE.snowDepth, STATE.ice); // snowDepth and ice are optional//
 // Changes from the previous version:
 //   * Colours are blended as Color objects. The old getHex/setHex round trip quantised
 //     to 8 bits every update and could leave surfaces stuck slightly wet.

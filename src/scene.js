@@ -115,33 +115,6 @@ export function setupEnvironment(scene, renderer, intensity = 0.6) {
   return envTexture;
 }
 
-/**
- * Sun + sky fill light with soft, high-resolution shadows.
- * `size` is half the width of the area that should receive shadows
- * (increase it if shadows get cut off at the edges of your scene).
- */
-export function addSunlight(scene, { size = 800, mapSize = 4096 } = {}) {
-  const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
-  sun.position.set(400, 700, 300);
-  sun.castShadow = true;
-
-  sun.shadow.mapSize.set(mapSize, mapSize);
-  sun.shadow.camera.left = -size;
-  sun.shadow.camera.right = size;
-  sun.shadow.camera.top = size;
-  sun.shadow.camera.bottom = -size;
-  sun.shadow.camera.near = 10;
-  sun.shadow.camera.far = 2500;
-  sun.shadow.bias = -0.0002;
-  sun.shadow.normalBias = 0.5; // removes shadow acne on curved surfaces
-  sun.shadow.radius = 3;
-
-  const sky = new THREE.HemisphereLight(0xbcd7ff, 0x4a4036, 0.6);
-
-  scene.add(sun, sky);
-  return { sun, sky };
-}
-
 /** Keeps camera and renderer in sync with the window. */
 export function handleResize(camera, renderer) {
   const onResize = () => {

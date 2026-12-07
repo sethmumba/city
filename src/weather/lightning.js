@@ -59,7 +59,7 @@ export function createLightning(scene, camera, deps) {
     toneMapped: false,
     fog: false,
   });
-  line = new THREE.LineSegments(geometry, material);
+  line = new THREE.Line(geometry, material);
   line.frustumCulled = false;
   line.visible = false;
   scene.add(line);

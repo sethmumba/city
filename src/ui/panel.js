@@ -58,22 +58,27 @@ export function createPanel({ state, setSpeed }) {
   }
 
   function update() {
-    timeEl.textContent = `Day ${state.day} — ${formatHour(state.hour)}`;
-    seasonEl.textContent =
-      state.season.charAt(0).toUpperCase() + state.season.slice(1);
-        const lbl = state.snowfall > 0.2 ? 'Snow'
+    // Only touch the DOM when a displayed value actually changes.
+    const timeText = `Day ${state.day} — ${formatHour(state.hour)}`;
+    if (timeEl.textContent !== timeText) timeEl.textContent = timeText;
+    const seasonText = state.season.charAt(0).toUpperCase() + state.season.slice(1);
+    if (seasonEl.textContent !== seasonText) seasonEl.textContent = seasonText;
+    const lbl = state.snowfall > 0.2 ? 'Snow'
       : (state.rain > 0.7 && state.windSpeed > 0.6) ? 'Storm'
       : state.rain > 0.15 ? 'Rain'
       : state.fogDensity > 0.5 ? 'Fog'
       : state.cloudCover > 0.6 ? 'Cloudy' : 'Clear';
-    weatherEl.textContent = lbl;
-    tempEl.textContent = Math.round(state.temperature) + '°C';
+    if (weatherEl.textContent !== lbl) weatherEl.textContent = lbl;
+    const tempText = Math.round(state.temperature) + '°C';
+    if (tempEl.textContent !== tempText) tempEl.textContent = tempText;
         // Only restyle the existing buttons. Never recreate them.
     const current = getSpeed();
     buttons.forEach((b, idx) => {
       const on = speeds[idx] === current;
-      b.style.fontWeight = on ? 'bold' : 'normal';
-      b.style.background = on ? '#dbeafe' : '#fff';
+      const weight = on ? 'bold' : 'normal';
+      if (b.style.fontWeight !== weight) b.style.fontWeight = weight;
+      const bg = on ? '#dbeafe' : '#fff';
+      if (b.style.background && b.style.background !== bg) b.style.background = bg;
     });
   }
 

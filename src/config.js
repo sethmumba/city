@@ -95,14 +95,6 @@ export const MATERIALS = {
   water:    { roughness: 0.08, metalness: 0.0, envMapIntensity: 1.2 },
 };
 
-export const SHADOWS = {
-  mapSize: 4096,
-  bias: -0.0002,
-  normalBias: 0.5,
-  radius: 3,
-  extent: 520,    // half-width of the shadow frustum; covers the city
-};
-
 export const LIGHTS = {
   sunIntensity: 3.75,
   hemisphereIntensity: 1.2,   // lowered a little: IBL now supplies ambient light

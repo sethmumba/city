@@ -82,12 +82,13 @@ function makeSign(name, bg) {
 function makeAwning([a, b]) {
   const c = mk(512, 128);
   const ctx = c.getContext('2d');
+  const rnd = mulberry32(7712);       // seeded so the city is identical after every reload
   for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 ? b : a; ctx.fillRect(i * 32, 0, 32, 128); }
   ctx.fillStyle = 'rgba(0,0,0,0.05)';
   for (let y = 0; y < 128; y += 4) ctx.fillRect(0, y, 512, 1);        // cloth weave
   for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
-    ctx.fillRect(Math.random() * 512, Math.random() * 128, 2, 2);
+    ctx.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(rnd() * 512, rnd() * 128, 2, 2);
   }
   const t = tex(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -111,7 +112,7 @@ function makeShutter() {
 function makeInterior(type) {
   const c = mk(320, 200);
   const ctx = c.getContext('2d');
-  const r = Math.random;
+  const r = mulberry32(3301); // seeded interior detail
   ctx.fillStyle = WALL_COL[type]; ctx.fillRect(0, 0, 320, 200);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 150, 320, 50);          // floor
   for (let s = 0; s < 3; s++) {

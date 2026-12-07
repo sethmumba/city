@@ -166,7 +166,7 @@ function strike(power, isNewBolt) {
 
 export function updateWeather(dt) {
   if (!(dt > 0)) return; // paused: weather freezes
-  if (Math.random() < 0.01) console.log('[weather tick]', dt.toFixed(3), STATE.weather, simClock.toFixed(2));  const k = Math.min(dt / SIM_HOUR, 2);
+  const k = Math.min(dt / SIM_HOUR, 2);
   simClock += k;
   const hour = ((STATE.hour % 24) + 24) % 24;
   const sun = sunFactor(hour);

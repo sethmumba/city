@@ -2,3 +2,5 @@ node_modules
 dist
 dist-ssr
 *.local
+graphify-out
+bug.md
