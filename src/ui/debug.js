@@ -77,6 +77,7 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
   });
 
   // Season / weather selectors (manual picks).
+  const selectors = {};
   function selector(label, key, options) {
     const row = document.createElement('div');
     row.style.cssText = 'margin:4px 0; pointer-events:auto;';
@@ -105,6 +106,7 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
       autoBtn.style.background = '#eee';
     });
     slidersEl.appendChild(row);
+    selectors[key] = { sel, autoBtn };
     return { sel, autoBtn };
   }
 
@@ -114,15 +116,17 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
   ]);
 
   // Weather presets: clear / overcast / dense fog / light rain / heavy rain.
-  function preset(label, cloud, fog, river, vis = 1, wind = null, rain = 0, wetness = null) {    const b = document.createElement('button');
+  function preset(label, cloud, fog, river, vis = 1, wind = null, rain = 0, wetness = null, snowfall = 0, snowDepth = 0, season = null) {    const b = document.createElement('button');
     b.textContent = label;
     b.style.cssText = 'margin:2px 4px 0 0; padding:1px 6px; font-size:10px; cursor:pointer;';
     b.addEventListener('click', () => {
             manual.add('cloudCover'); manual.add('fogDensity'); manual.add('riverLevel');
       manual.add('visibility'); manual.add('rain'); manual.add('wetness');
+      manual.add('snowfall'); manual.add('snowDepth');
       state.cloudCover = cloud; state.fogDensity = fog; state.riverLevel = river;
       state.visibility = vis; state.rain = rain;
       state.wetness = wetness === null ? rain : wetness;
+      state.snowfall = snowfall; state.snowDepth = snowDepth;
       inputs.visibility.input.value = vis;
       inputs.visibility.valEl.textContent = vis;
       inputs.cloudCover.input.value = cloud;
@@ -135,11 +139,21 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
       inputs.wetness.input.value = state.wetness;
       inputs.rain.valEl.textContent = rain;
       inputs.wetness.valEl.textContent = state.wetness;
+      inputs.snowfall.input.value = snowfall;
+      inputs.snowfall.valEl.textContent = snowfall;
+      inputs.snowDepth.input.value = snowDepth;
+      inputs.snowDepth.valEl.textContent = snowDepth;
       if (wind !== null) {
         manual.add('windSpeed');
         state.windSpeed = wind;
         inputs.windSpeed.input.value = wind;
         inputs.windSpeed.valEl.textContent = wind;
+      }
+      if (season !== null) {
+        manual.add('season');
+        state.season = season;
+        const sel = document.getElementById('db-sel-season');
+        if (sel) sel.value = season;
       }
       inputs.cloudCover.autoBtn.textContent = 'Auto';
       inputs.fogDensity.autoBtn.textContent = 'Auto';
@@ -153,6 +167,8 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
   preset('Light rain', 0.8, 0, 0, 1, 0.2, 0.4, 0.5);
   preset('Heavy rain', 1, 0, 0, 0.2, 0.5, 1, 1);
   preset('Storm', 1, 0.3, 0, 0.2, 0.8, 1, 1);
+  preset('Winter snow', 1, 0.3, 0, 0.3, 0.3, 0, 1, 0.8, 0.6, 'winter');
+  preset('Autumn', 0.5, 0.2, 0, 0.8, 0.2, 0, 0, 0, 'autumn');
 
   // Lightning button: fire one strike by forcing STATE.lightning and
   // incrementing lightningStrikes (weather.js edge-detects the change).
@@ -184,6 +200,10 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
         inputs[f.key].valEl.textContent = state[f.key];
       }
     });
+    // Sync manual season selector
+    if (manual.has('season') && selectors.season?.sel) {
+      state.season = selectors.season.sel.value;
+    }
   }
 
   // Dragging the panel must not move the camera behind it.

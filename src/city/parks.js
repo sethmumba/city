@@ -582,12 +582,15 @@ export function createParks() {
 
   const std = (o) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, ...o });
   const grassMat = std({ map: grassTex, bumpMap: asBump(grassTex), bumpScale: 0.6, vertexColors: true, roughness: 0.97 });
+  grassMat.name = 'grass';
   const pathMat = std({ map: gravelTex, bumpMap: asBump(gravelTex), bumpScale: 0.8, vertexColors: true, roughness: 0.92 });
   const trunkMat = std({ color: 0x7a634d, map: barkTex, bumpMap: asBump(barkTex), bumpScale: 1.2, roughness: 0.95 });
   const foliage = (map, strength) => addWind(std({ map, vertexColors: true, alphaTest: 0.45, alphaToCoverage: true, roughness: 0.8 }), strength, false);
   const leafMat = foliage(leafTex, 0.025);
+  leafMat.name = 'leaf';
   const bushMat = foliage(leafTex, 0.02);
   const needleMat = foliage(needleTex, 0.006);
+  needleMat.name = 'needle';
   const rockMat = std({ vertexColors: true, roughness: 0.92, flatShading: true });
   const flowerMat = addWind(std({ vertexColors: true, roughness: 0.6 }), 0.012, false);
   const stemMat = std({ color: 0x4a6b2a });

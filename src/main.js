@@ -35,6 +35,8 @@ import { updateFog } from './weather/fog.js';
 import { createRain, updateRain } from './weather/rain.js';
 import { initWetness, setWetness } from './weather/wet.js';
 import { createLightning } from './weather/lightning.js';
+import { applySeasonToTrees, cacheParkGrass, applySeasonToGrass, getSeasonSunMultiplier, applySeasonToParkTrees } from './weather/seasons.js';
+import { createSnow, updateSnow, initSnowCover, setSnowCover } from './weather/snow.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -140,6 +142,15 @@ scene.add(trees);
 const parks = createParks();
 scene.add(parks);
 
+// Cache park grass for seasonal colour
+cacheParkGrass(parks);
+
+// Snow cover: cache shared materials (roads, buildings, trees, parks)
+initSnowCover(roads, buildings, trees, parks);
+
+// Falling snow
+const snow = createSnow(scene);
+
 const shops = createShops();
 scene.add(shops);
 
@@ -171,7 +182,12 @@ document.body.appendChild(renderer.domElement);
 // Apply lighting for the current hour. Sky and lighting read STATE only.
 const nightOut = { windowFactor: 0, lampFactor: 0 };
 function applyHour() {
-  updateLights(lights, STATE.hour);
+  // Seasonal sun multiplier (winter 0.85, summer 1.0)
+  const seasonMult = getSeasonSunMultiplier();
+
+  updateLights(lights, STATE.hour, camera);
+  // Apply seasonal multiplier to sun intensity
+  lights.sun.intensity *= seasonMult;
   applyCloudCover(lights, STATE.hour, STATE.cloudCover, STATE.rain);
 
   // Fog colour matches the horizon colour at every hour; set initially for noon.
@@ -191,6 +207,11 @@ function applyHour() {
   const open = (h >= 7 && h < 20) ? 1 : 0;
   shops.userData.setOpen(open, nightOut.windowFactor);
   people.userData.setDensity(STATE.peopleDensity);
+
+  // Seasonal look: trees and grass
+  applySeasonToTrees(trees, STATE.hour);
+  applySeasonToGrass();
+  applySeasonToParkTrees(parks);
 }
 
 applyHour();
@@ -232,7 +253,9 @@ function animate() {
   if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
   updateClouds();
   updateRain(camera.position, MOTION.elapsed);
+  updateSnow(camera.position, MOTION.elapsed);
   setWetness(STATE.wetness);
+  setSnowCover(STATE.snowDepth);
 
   // Storm: pack up market stalls and raise umbrellas.
   const stormAmt = Math.max(STATE.rain, STATE.weather === 'storm' ? 1 : 0);
