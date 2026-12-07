@@ -8,6 +8,7 @@ import { COLOUR, CITY, smoothstep } from '../config.js';
 
 const _c = new THREE.Color();
 const _base = new THREE.Color();
+const _tmpColor = new THREE.Color();
 
 // Snow cover target colour (slightly blue-tinted white)
 const SNOW_COVER = new THREE.Color(0xe8eef2);
@@ -199,7 +200,10 @@ let cached = {
   sidewalk: null,
   roof: null,
   facade: [],
-  treeFoliage: null,
+  treeFoliage: null,      // street tree foliage material (for roughness)
+  treeFoliageIM: null,    // street tree foliage InstancedMesh (for instanceColor)
+  parkTreeLeafIM: null,   // park leaf tree InstancedMesh
+  parkTreeNeedleIM: null, // park conifer InstancedMesh
   grass: null,
 };
 let snowReady = false;
@@ -214,33 +218,6 @@ const SNOW_BLEND = {
   treeFoliage: 0.8,
   grass: 0.9,
 };
-
-export function initSnowCover(roadsGroup, buildingsGroup, treesGroup, parksGroup) {
-  const ru = roadsGroup?.userData || {};
-  const bu = buildingsGroup?.userData || {};
-
-  cached.road = ru.roadMat || null;
-  cached.sidewalk = ru.sidewalkMat || null;
-  cached.roof = bu.roofMaterial || null;
-  cached.facade = Array.isArray(bu.facadeMaterials) ? bu.facadeMaterials.filter(Boolean) : [];
-
-  // Tree foliage material (street trees)
-  if (treesGroup?.userData?.foliageIM?.material) {
-    cached.treeFoliage = treesGroup.userData.foliageIM.material;
-  }
-
-  // Park grass material
-  if (parksGroup) {
-    parksGroup.traverse((o) => {
-      if (o.isMesh && o.material && o.material.name === 'grass') {
-        cached.grass = o.material;
-      }
-    });
-  }
-
-  lastSnowDepth = -1;
-  snowReady = true;
-}
 
 function applySnowCover(material, snowFactor, blend) {
   if (!material) return;
@@ -257,6 +234,53 @@ function applySnowCover(material, snowFactor, blend) {
   material.roughness = rough + (SNOW_ROUGH - rough) * k * 0.5;
 }
 
+function applySnowToInstancedFoliage(im, snowFactor, blend) {
+  if (!im || !im.instanceColor) return;
+  const k = snowFactor * blend;
+  if (k <= 0) return;
+  const count = im.count;
+  for (let i = 0; i < count; i++) {
+    _tmpColor.fromBufferAttribute(im.instanceColor, i);
+    _tmpColor.lerp(SNOW_COVER, k);
+    im.instanceColor.setXYZ(i, _tmpColor.r, _tmpColor.g, _tmpColor.b);
+  }
+  im.instanceColor.needsUpdate = true;
+}
+
+export function initSnowCover(roadsGroup, buildingsGroup, treesGroup, parksGroup) {
+  const ru = roadsGroup?.userData || {};
+  const bu = buildingsGroup?.userData || {};
+
+  cached.road = ru.roadMat || null;
+  cached.sidewalk = ru.sidewalkMat || null;
+  cached.roof = bu.roofMaterial || null;
+  cached.facade = Array.isArray(bu.facadeMaterials) ? bu.facadeMaterials.filter(Boolean) : [];
+
+  // Street tree foliage InstancedMesh (for instanceColor snow blending)
+  if (treesGroup?.userData?.foliageIM) {
+    cached.treeFoliageIM = treesGroup.userData.foliageIM;
+    cached.treeFoliage = treesGroup.userData.foliageIM.material; // for roughness
+  }
+
+  // Park tree foliage InstancedMeshes
+  if (parksGroup) {
+    parksGroup.traverse((o) => {
+      if (o.isInstancedMesh && o.material && o.material.name === 'leaf') {
+        cached.parkTreeLeafIM = o;
+      }
+      if (o.isInstancedMesh && o.material && o.material.name === 'needle') {
+        cached.parkTreeNeedleIM = o;
+      }
+      if (o.isMesh && o.material && o.material.name === 'grass') {
+        cached.grass = o.material;
+      }
+    });
+  }
+
+  lastSnowDepth = -1;
+  snowReady = true;
+}
+
 export function setSnowCover(depth) {
   if (!snowReady) return;
   const d = clamp(depth);
@@ -264,12 +288,27 @@ export function setSnowCover(depth) {
   if (Math.abs(snowFactor - lastSnowDepth) < 0.005 && !(snowFactor === 0 || snowFactor === 1)) return;
   lastSnowDepth = snowFactor;
 
+  // Regular materials (roads, sidewalks, roofs, facades, grass)
   applySnowCover(cached.road, snowFactor, SNOW_BLEND.road);
   applySnowCover(cached.sidewalk, snowFactor, SNOW_BLEND.sidewalk);
   applySnowCover(cached.roof, snowFactor, SNOW_BLEND.roof);
   for (const m of cached.facade) applySnowCover(m, snowFactor, SNOW_BLEND.facade);
-  applySnowCover(cached.treeFoliage, snowFactor, SNOW_BLEND.treeFoliage);
   applySnowCover(cached.grass, snowFactor, SNOW_BLEND.grass);
+
+  // Instanced foliage with instanceColor (street trees + park trees)
+  // Also apply roughness change to their materials
+  if (cached.treeFoliageIM) {
+    applySnowToInstancedFoliage(cached.treeFoliageIM, snowFactor, SNOW_BLEND.treeFoliage);
+    applySnowCover(cached.treeFoliage, snowFactor, SNOW_BLEND.treeFoliage); // roughness
+  }
+  if (cached.parkTreeLeafIM) {
+    applySnowToInstancedFoliage(cached.parkTreeLeafIM, snowFactor, SNOW_BLEND.treeFoliage);
+    applySnowCover(cached.parkTreeLeafIM.material, snowFactor, SNOW_BLEND.treeFoliage);
+  }
+  if (cached.parkTreeNeedleIM) {
+    applySnowToInstancedFoliage(cached.parkTreeNeedleIM, snowFactor, SNOW_BLEND.treeFoliage);
+    applySnowCover(cached.parkTreeNeedleIM.material, snowFactor, SNOW_BLEND.treeFoliage);
+  }
 }
 
 export function disposeSnow() {

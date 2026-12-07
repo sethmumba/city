@@ -51,8 +51,21 @@ export function applySeasonToTrees(treesGroup, hour) {
   const next = ['spring', 'summer', 'autumn', 'winter'][nextIdx];
   const col = blendSeason(SEASON_FOLIAGE[season], SEASON_FOLIAGE[next], prog);
   treesGroup.userData.setFoliageColor(col);
-  // Winter: scale foliage down to ~0.1 (handled in trees.js update if needed)
-  // Per-instance blossom jitter for spring is baked into trees.js setFoliageColor
+
+  // Winter: scale foliage down to ~0.1 (bare trees)
+  if (treesGroup.userData.setFoliageScale) {
+    const winterScale = season === 'winter' ? 0.1 : (season === 'autumn' && prog > 0.5 ? 0.5 : 1.0);
+    // Smooth transition into/out of winter
+    let scale = 1.0;
+    if (season === 'winter') {
+      scale = 0.1 + 0.9 * (1 - prog); // 0.1 at mid-winter, 1.0 at season boundaries
+    } else if (season === 'autumn') {
+      scale = 1.0 - 0.9 * prog; // fade from 1.0 to 0.1 through autumn
+    } else if (season === 'spring') {
+      scale = 0.1 + 0.9 * prog; // fade from 0.1 to 1.0 through spring
+    }
+    treesGroup.userData.setFoliageScale(scale);
+  }
 }
 
 // Apply season colour to park grass (parks grass mesh)
@@ -93,6 +106,16 @@ export function applySeasonToParkTrees(parksGroup) {
   const next = ['spring', 'summer', 'autumn', 'winter'][nextIdx];
   const col = blendSeason(SEASON_FOLIAGE[season], SEASON_FOLIAGE[next], prog);
 
+  // Winter scale for park trees
+  let scale = 1.0;
+  if (season === 'winter') {
+    scale = 0.1 + 0.9 * (1 - prog);
+  } else if (season === 'autumn') {
+    scale = 1.0 - 0.9 * prog;
+  } else if (season === 'spring') {
+    scale = 0.1 + 0.9 * prog;
+  }
+
   parksGroup.traverse((o) => {
     if (o.isInstancedMesh && o.material && (o.material.name === 'leaf' || o.material.name === 'needle')) {
       const base = new THREE.Color(col);
@@ -113,6 +136,20 @@ export function applySeasonToParkTrees(parksGroup) {
         instanceColor.setXYZ(i, seasonal.r, seasonal.g, seasonal.b);
       }
       instanceColor.needsUpdate = true;
+
+      // Scale foliage for winter bare look
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Matrix4();
+        o.getMatrixAt(i, m);
+        const pos = new THREE.Vector3();
+        const quat = new THREE.Quaternion();
+        const scl = new THREE.Vector3();
+        m.decompose(pos, quat, scl);
+        scl.multiplyScalar(scale);
+        m.compose(pos, quat, scl);
+        o.setMatrixAt(i, m);
+      }
+      o.instanceMatrix.needsUpdate = true;
     }
   });
 }

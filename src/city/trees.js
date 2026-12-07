@@ -392,6 +392,22 @@ export function createTrees() {
   };
   setFoliageColor(BASE_FOLIAGE);
 
+  // Seasonal foliage scale: winter = 0.1 (bare), other seasons = 1.0
+  const foliageBaseScales = foliageMatrices.map((m) => {
+    const s = new THREE.Vector3();
+    m.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
+    return s.clone();
+  });
+  const setFoliageScale = (scale) => {
+    for (let i = 0; i < foliageMatrices.length; i++) {
+      const m = foliageMatrices[i];
+      const base = foliageBaseScales[i];
+      m.scale(base.x * scale, base.y * scale, base.z * scale);
+      foliageIM.setMatrixAt(i, m);
+    }
+    foliageIM.instanceMatrix.needsUpdate = true;
+  };
+
   trunkIM.castShadow = CAST_SHADOWS;
   trunkIM.receiveShadow = true;
   foliageIM.castShadow = CAST_SHADOWS;
@@ -406,6 +422,7 @@ export function createTrees() {
   group.userData.foliageIM = foliageIM;
   group.userData.foliageColor = BASE_FOLIAGE;
   group.userData.setFoliageColor = setFoliageColor;
+  group.userData.setFoliageScale = setFoliageScale;
   group.userData.update = (t) => { timeUniform.value = t; };
 
   const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
