@@ -1,21 +1,28 @@
-// Street trees on the sidewalks of R and C blocks - realism pass.
+// Street trees on the sidewalks of R and C blocks - realism pass 2.
 //
 // Same placement rules, same exports and same userData as before, so nothing that
-// imports this file needs to change. What is new:
-//  * Foliage is a lumpy multi-blob crown with smooth normals and a light-to-dark
-//    gradient (the old cone had no colour attribute but vertexColors: true, which
-//    can render black).
-//  * Trunks flare at the base; every tree gets its own height, size, rotation,
-//    lean and brightness (deterministic from its position, so the layout is stable).
-//  * Dark soil pits at the base of each tree.
-//  * Gentle wind sway in the foliage. Optional: call
-//      treesGroup.userData.update(elapsedSeconds)
-//    each frame to animate it.
-//  * Foliage colour is still stored in instanceColor for step 6 seasons. Use
-//      treesGroup.userData.setFoliageColor(0xd98a2b)
-//    to recolour every tree while keeping each tree's own brightness variation.
+// imports this file needs to change. Still 3 draw calls for all street trees.
 //
-// Still 3 draw calls for all street trees (trunks, foliage, soil pits).
+// New in pass 2:
+//  * Trunks have vertex-colour bark (dark base, lighter up top, vertical streaks) and
+//    three forking branches that run up into the crown, so the crown no longer floats
+//    on a bare stick.
+//  * Crown is 6 lumpier blobs at a higher subdivision, plus a ragged, leafy silhouette:
+//    the foliage shader discards noise-based fragments, mostly near the edges, so the
+//    outline looks like clustered leaves instead of smooth balls. The effect fades out
+//    with distance to avoid shimmer.
+//  * Fake light transmission: leaves glow slightly at grazing angles (rim light).
+//  * Per-tree hue jitter on top of the brightness variation (still driven by
+//    setFoliageColor, so seasons keep working).
+//  * Tree pits now have a stone curb ring around a bevelled soil bed.
+//  * Wind: slow sway plus a faster flutter, as before.
+//
+// Optional API (unchanged):
+//   treesGroup.userData.update(elapsedSeconds)   // animate wind
+//   treesGroup.userData.setFoliageColor(0xd98a2b) // recolour for seasons
+//
+// Set CAST_SHADOWS = true to let tree crowns shadow the ground. Note the shadow pass
+// does not use the ragged-edge shader, so crowns cast solid blob shadows.
 
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -29,6 +36,8 @@ const OFFSET = 8;                    // offset from streetlight positions
 const INTERSECTION_MIN = 14;
 const POLE_MIN = 3;
 const BASE_FOLIAGE = 0x5c7a3d;
+const CAST_SHADOWS = false;
+const TRUNK_REF = 4;                 // typical trunk height, used to shape branches
 
 const centres = [];
 for (let i = 0; i <= CITY.blocks; i++) centres.push(CITY.roadCentre(i));
@@ -127,9 +136,21 @@ function treeRand(x, z, k) {
   return s - Math.floor(s);
 }
 
+// Paint a whole geometry one flat colour (used for pit parts and branches).
+function paint(g, hex, mul = 1) {
+  const c = new THREE.Color(hex);
+  const n = g.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    col[i * 3] = c.r * mul; col[i * 3 + 1] = c.g * mul; col[i * 3 + 2] = c.b * mul;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
 // Lumpy sphere with smooth normals and a neutral light/dark gradient. The gradient is
 // greyscale on purpose: instanceColor supplies the hue, so seasons keep working.
-function blob({ r = 1, x = 0, y = 0, z = 0, sy = 1, seed = 0, detail = 0, amp = 0.2 }) {
+function blob({ r = 1, x = 0, y = 0, z = 0, sy = 1, seed = 0, detail = 1, amp = 0.22 }) {
   let g = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
@@ -139,12 +160,13 @@ function blob({ r = 1, x = 0, y = 0, z = 0, sy = 1, seed = 0, detail = 0, amp = 
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i).normalize();
-    const n = vnoise(v.x * 2.2 + seed, v.y * 2.2 + v.z * 1.3) * 0.6 +
-              vnoise(v.z * 4.5 - seed, v.x * 4.5 + v.y * 2.0) * 0.4;
+    const n = vnoise(v.x * 2.2 + seed, v.y * 2.2 + v.z * 1.3) * 0.5 +
+              vnoise(v.z * 4.5 - seed, v.x * 4.5 + v.y * 2.0) * 0.3 +
+              vnoise(v.y * 8.0 + seed, v.z * 8.0 - v.x * 3.0) * 0.2;
     const k = 1 + (n - 0.5) * 2 * amp;
     pos.setXYZ(i, v.x * k, v.y * k, v.z * k);
     const t = clamp01((v.y * 0.5 + 0.5) * 0.75 + (n - 0.5) * 0.45);
-    const l = lerp(0.6, 1.15, t);          // darker underneath, brighter on top
+    const l = lerp(0.55, 1.18, t);         // darker underneath, brighter on top
     col[i * 3] = l; col[i * 3 + 1] = l; col[i * 3 + 2] = l;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -154,24 +176,50 @@ function blob({ r = 1, x = 0, y = 0, z = 0, sy = 1, seed = 0, detail = 0, amp = 
   return g;
 }
 
+// A branch in "pre-stretch" space: the trunk mesh is later scaled in y by the tree's
+// trunk height, so we squash the branch by TRUNK_REF here to cancel that out.
+function branch(angle, tilt, len, r0, r1, baseY) {
+  const g = new THREE.CylinderGeometry(r1, r0, len, 6, 1);
+  g.translate(0, len / 2, 0);
+  g.rotateZ(-tilt);
+  g.rotateY(angle);
+  g.translate(0, baseY, 0);
+  g.scale(1, 1 / TRUNK_REF, 1);
+  return paint(g, 0x5c4a3a, 0.9);
+}
+
 export function createTrees() {
   const group = new THREE.Group();
   group.name = 'trees';
 
   // ---- geometry
-  // Trunk: unit height, flared at the base, tapering up.
-  const trunkGeo = new THREE.CylinderGeometry(0.15, 0.27, 1, 8, 3);
-  trunkGeo.translate(0, 0.5, 0);
+  // Trunk: unit height, flared at the base, tapering up, with bark colour.
+  const stem = new THREE.CylinderGeometry(0.15, 0.27, 1, 10, 6);
+  stem.translate(0, 0.5, 0);
   {
-    const pos = trunkGeo.attributes.position;
+    const pos = stem.attributes.position;
+    const col = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const a = Math.atan2(z, x);
       const flare = y < 0.15 ? 1 + (0.15 - y) * 3.2 : 1;
-      const bark = 1 + (h2(Math.atan2(z, x) * 3.0, y * 6.0) - 0.5) * 0.12;
+      const ridge = h2(a * 3.0, y * 6.0);
+      const bark = 1 + (ridge - 0.5) * 0.14;
       pos.setXYZ(i, x * flare * bark, y, z * flare * bark);
+      // vertical bark streaks: stretched in y, tight in angle
+      const streak = h2(Math.round(a * 4.0), Math.floor(y * 3.0) * 0.37);
+      const l = lerp(0.62, 1.0, clamp01(y * 1.2)) * (0.85 + streak * 0.3);
+      col[i * 3] = l; col[i * 3 + 1] = l; col[i * 3 + 2] = l;
     }
-    trunkGeo.computeVertexNormals();
+    stem.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    stem.computeVertexNormals();
   }
+  const trunkGeo = mergeGeometries([
+    stem,
+    branch(0.4, 0.62, 1.5, 0.10, 0.04, 2.7),
+    branch(2.5, 0.70, 1.6, 0.10, 0.04, 2.9),
+    branch(4.4, 0.55, 1.4, 0.09, 0.04, 3.1),
+  ]);
 
   // Crown: unit-ish radius, centred on the origin.
   const crownGeo = mergeGeometries([
@@ -179,25 +227,39 @@ export function createTrees() {
     blob({ r: 0.7, x: 0.75, y: -0.2, z: 0.2, seed: 2.3 }),
     blob({ r: 0.68, x: -0.65, y: -0.1, z: 0.4, seed: 3.1 }),
     blob({ r: 0.7, x: 0.05, y: 0.5, z: -0.6, seed: 4.7 }),
+    blob({ r: 0.55, x: -0.3, y: 0.55, z: 0.45, seed: 5.9 }),
+    blob({ r: 0.5, x: 0.4, y: -0.45, z: -0.5, seed: 7.3 }),
   ]);
 
-  const pitGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.05, 16);
-  pitGeo.translate(0, 0.025, 0);
+  // Tree pit: bevelled soil bed inside a stone curb ring.
+  const soil = new THREE.CylinderGeometry(0.7, 0.78, 0.07, 20);
+  soil.translate(0, 0.035, 0);
+  const curb = new THREE.TorusGeometry(0.8, 0.055, 6, 28);
+  curb.rotateX(Math.PI / 2);
+  curb.translate(0, 0.05, 0);
+  const pitGeo = mergeGeometries([paint(soil, 0x3a3027), paint(curb, 0x8a8780)]);
 
   // ---- materials
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4a3a, roughness: 0.95, metalness: 0 });
-  const foliageMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 0.88, metalness: 0, vertexColors: true,
+  const trunkMat = new THREE.MeshStandardMaterial({
+    color: 0x5c4a3a, roughness: 0.95, metalness: 0, vertexColors: true,
   });
-  const pitMat = new THREE.MeshStandardMaterial({ color: 0x3a3027, roughness: 1, metalness: 0 });
+  const foliageMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.85, metalness: 0, vertexColors: true,
+  });
+  const pitMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true,
+  });
 
-  // Wind sway, injected into the standard material's vertex shader.
+  // Foliage shader: wind sway, ragged leafy edges, fake light transmission.
   const timeUniform = { value: 0 };
   foliageMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = timeUniform;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <common>', `#include <common>
+        uniform float uTime;
+        varying vec3 vLocal;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLocal = position;
         #ifdef USE_INSTANCING
           float ph = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.11;
         #else
@@ -207,12 +269,33 @@ export function createTrees() {
         transformed.x += sin(uTime * 1.3 + ph) * 0.07 * tipW;
         transformed.z += cos(uTime * 1.1 + ph * 1.3) * 0.05 * tipW;
         transformed += sin(uTime * 3.1 + position.x * 4.0 + ph) * 0.012;`);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vLocal;
+        float hash13(vec3 p) {
+          p = fract(p * 0.1031);
+          p += dot(p, p.zyx + 31.32);
+          return fract((p.x + p.y) * p.z);
+        }`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        vec3 leafN = normalize(normal);
+        float leafFacing = abs(dot(leafN, normalize(vViewPosition)));
+        float leafEdge = 1.0 - leafFacing;
+        float leafFar = smoothstep(70.0, 170.0, length(vViewPosition));
+        float leafRag = hash13(floor(vLocal * 8.0)) * 0.6
+                      + hash13(floor(vLocal * 17.0 + 7.0)) * 0.4;
+        float leafCut = (leafEdge * leafEdge * 0.9 + 0.05) * (1.0 - leafFar);
+        if (leafRag < leafCut) discard;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * 0.07 * leafEdge * leafEdge;`);
   };
 
   const trunkMatrices = [];
   const foliageMatrices = [];
   const pitMatrices = [];
   const brightness = [];
+  const hueShift = [];
 
   let placed = 0;
   const skipped = { lane: 0, intersection: 0, pole: 0, bridge: 0, district: 0, bounds: 0 };
@@ -243,6 +326,7 @@ export function createTrees() {
       new THREE.Vector3(R, R * sy, R)));
     pitMatrices.push(freshMatrix(x, SIDEWALK_Y, z));
     brightness.push(0.85 + treeRand(x, z, 6) * 0.4);
+    hueShift.push((treeRand(x, z, 7) - 0.5) * 0.035);
     placed++;
   };
 
@@ -294,21 +378,23 @@ export function createTrees() {
   foliageIM.instanceMatrix.needsUpdate = true;
   pitIM.instanceMatrix.needsUpdate = true;
 
-  // Foliage colour lives in instanceColor (seasons). Each tree keeps its own brightness.
+  // Foliage colour lives in instanceColor (seasons). Each tree keeps its own
+  // brightness and a small hue shift so no two trees match exactly.
   const tmp = new THREE.Color();
   const setFoliageColor = (hex) => {
     const base = new THREE.Color(hex);
     for (let i = 0; i < brightness.length; i++) {
-      foliageIM.setColorAt(i, tmp.copy(base).multiplyScalar(brightness[i]));
+      tmp.copy(base).offsetHSL(hueShift[i], 0, 0).multiplyScalar(brightness[i]);
+      foliageIM.setColorAt(i, tmp);
     }
     if (foliageIM.instanceColor) foliageIM.instanceColor.needsUpdate = true;
     group.userData.foliageColor = hex;
   };
   setFoliageColor(BASE_FOLIAGE);
 
-  trunkIM.castShadow = false;
+  trunkIM.castShadow = CAST_SHADOWS;
   trunkIM.receiveShadow = true;
-  foliageIM.castShadow = false;
+  foliageIM.castShadow = CAST_SHADOWS;
   foliageIM.receiveShadow = true;
   pitIM.receiveShadow = true;
   for (const im of [trunkIM, foliageIM, pitIM]) im.frustumCulled = false;

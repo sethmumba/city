@@ -6,12 +6,27 @@
 // Exports: createPeople() -> group with userData.setDensity(d), userData.setUmbrellas(amount)
 // (no-op hook for a later step) and userData.update(dt).
 //
-// v3: uses the 18-model library in personModels.js. Each model has its own InstancedMeshes
-// (body, leg, arm = 3 draw calls per model). Shirt / trousers / skin colours are per-instance
-// attributes read by the slot material, so every person gets their own outfit colours.
+// v4 (realism pass): articulated gait.
+//   * Pelvis and shoulders counter-rotate (shoulders now opposite the hips; the old
+//     version twisted them the wrong way), pelvis shifts sideways over the stance leg.
+//   * Knee flexion peaking in early/mid swing, hip height solved from the lowest foot,
+//     which gives the natural double-frequency vertical bob and keeps feet on the ground.
+//   * Elbow flexion that increases as the arm swings forward, slight arm abduction.
+//   * Head counter-rotates against the torso, leads into corners, wanders and glances.
+//   * Bank into corners, slower in corners, slow speed drift, per-person style
+//     (arm swing, sway), lane meander.
+//   * Smooth car-following: people match the speed of whoever is ahead in their lane and
+//     can overtake in the other lane, instead of the old hard 0.4x brake.
 //
-// Movement: keep-right two-lane foot traffic, rounded corners, physically based gait,
-// smooth acceleration, occasional pauses, body bob / twist / sway / lean.
+// OPTIONAL model parts (personModels.js makePersonParts may return any of these; if they are
+// absent the code falls back to the old rigid limbs, so nothing breaks):
+//   parts.shin     lower leg. Origin at the KNEE, hangs down -Y.  (parts.leg becomes the thigh,
+//                  origin at the hip, hangs down -Y.)
+//   parts.forearm  lower arm. Origin at the ELBOW, hangs down -Y. (parts.arm becomes the upper arm.)
+//   parts.head     head + neck + hair + hat. Origin at the NECK BASE. (parts.body then has no head.)
+//   dims.thighL    thigh length (default legH * 0.5; shin = legH - thighL)
+//   dims.upperL    upper-arm length (default h * 0.18)
+//   dims.neckY     neck height above the torso origin (default shoulderY + 0.02)
 import * as THREE from 'three';
 import { CITY, rand } from '../config.js';
 import { STATE } from '../state/index.js';
@@ -27,11 +42,17 @@ const LOOP_R = 41.5;           // sidewalk centre line (half-size) around a bloc
 const LANE_MIN = 0.25;         // m from the centre line
 const LANE_MAX = 0.80;         // m from the centre line (raise if your sidewalks are wide)
 const CORNER_R = 1.6;          // m: rounded corner radius
-const MIN_GAP = 0.9;           // m: slow down when someone ahead (same lane/direction) is closer
+const FOLLOW_LOOK = 1.8;       // m: how far ahead a person watches for someone to follow
+const FOLLOW_GAP = 0.6;        // m: comfortable minimum gap to the person ahead
+const LANE_WIDTH = 0.45;       // m: sideways distance within which someone counts as "in my way"
 const ACCEL = 1.6;             // m/s^2
 const STEP_PER_HEIGHT = 0.415; // step length = 0.415 * body height
 const MAX_SWING = 0.45;        // rad: leg swing at full walking speed
 const PAUSE_FRACTION = 0.12;   // share of people who occasionally stop for a moment
+const KNEE_MAX = 1.0;          // rad: peak knee flexion in swing at full walking speed
+const ELBOW_BASE = 0.12;       // rad: relaxed elbow bend
+const ELBOW_SWING = 0.55;      // rad: extra elbow bend as the arm swings forward
+const ARM_SWING = 0.85;        // arm swing relative to leg swing
 
 const map = CITY.map;
 // Eligible blocks: R, C, D, I only (skip P parks, W river).
@@ -77,24 +98,29 @@ function samplePath(P, s, out) {
     out.x = P.cx + P.start[k][0] + Math.sin(h0) * u;
     out.z = P.cz + P.start[k][1] + Math.cos(h0) * u;
     out.h = h0;
+    out.c = 0;
   } else {
     const h = h0 - (u - P.straight) / CORNER_R;
     out.x = P.cx + P.cen[k][0] + CORNER_R * Math.cos(h);
     out.z = P.cz + P.cen[k][1] - CORNER_R * Math.sin(h);
     out.h = h;
+    out.c = 1;
   }
   return out;
 }
 
 // ---- scratch objects (no allocation in the update loop) ---------------------
 const eul = new THREE.Euler();
-const B = new THREE.Matrix4();
-const Mt = new THREE.Matrix4();
+const B = new THREE.Matrix4();   // pelvis frame (carries the legs)
+const Mt = new THREE.Matrix4();  // torso frame (carries arms and head)
 const M = new THREE.Matrix4();
+const M2 = new THREE.Matrix4();
 const T = new THREE.Matrix4();
 const R = new THREE.Matrix4();
 const RX = new THREE.Matrix4();
-const tmpS = { x: 0, z: 0, h: 0 };
+const RZ = new THREE.Matrix4();
+const RK = new THREE.Matrix4();
+const tmpS = { x: 0, z: 0, h: 0, c: 0 };
 
 function frame(parent, x, y, z, rot, out) {
   T.makeTranslation(x, y, z);
@@ -103,12 +129,27 @@ function frame(parent, x, y, z, rot, out) {
   return out;
 }
 
+// rotation of ax about X (swing), then az about Z (abduction)
+function rotXZ(out, ax, az) {
+  out.makeRotationX(ax);
+  RZ.makeRotationZ(az);
+  out.premultiply(RZ);
+  return out;
+}
+
+// Knee flexion over the gait cycle: 0 at heel strike, peaks in early/mid swing.
+function kneeCurve(ph) {
+  const x = -Math.cos(ph + 0.5);
+  return x > 0 ? Math.pow(x, 1.4) : 0;
+}
+
 function addInstanceColourAttrs(geo, cap) {
   for (const name of ['iTop', 'iBottom', 'iSkin']) {
     geo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3));
   }
 }
 function paint(im, idx, top, bottom, skin) {
+  if (!im) return;
   const a = im.geometry.attributes;
   a.iTop.setXYZ(idx, top.r, top.g, top.b);
   a.iBottom.setXYZ(idx, bottom.r, bottom.g, bottom.b);
@@ -142,6 +183,7 @@ export function createPeople() {
     if (n === 0) return null;
     const parts = makePersonParts(variant);
     const mk = (geo, cap) => {
+      if (!geo) return null;
       addInstanceColourAttrs(geo, cap);
       const im = new THREE.InstancedMesh(geo, material, cap);
       im.frustumCulled = false;
@@ -156,8 +198,11 @@ export function createPeople() {
       body: mk(parts.body, n),
       leg: mk(parts.leg, n * 2),
       arm: mk(parts.arm, n * 2),
-      cb: 0, cl: 0, ca: 0,     // creation cursors
-      ib: 0, il: 0, ia: 0,     // per-frame cursors
+      shin: mk(parts.shin, n * 2),       // optional
+      fore: mk(parts.forearm, n * 2),    // optional
+      head: mk(parts.head, n),           // optional
+      cb: 0,                             // creation cursor (person slot)
+      ib: 0, il: 0, ia: 0,               // per-frame cursors (body/head, legs/shins, arms/forearms)
       vis: 0,
     };
   });
@@ -186,20 +231,31 @@ export function createPeople() {
     person.paused = false;
     person.timer = 8 + rand() * 40;
     person.lean = rg.dims.lean + 0.04 + rand() * 0.06;
+    // personal style
+    person.armSwing = 0.6 + rand() * 0.6;
+    person.sway = 0.7 + rand() * 0.6;
+    person.bank = 0;
+    person.look = 0;
+    person.corner = 0;
 
     const top = tint(pick(TOP_PALETTES[variant.tops]));
     const bottom = tint(pick(BOTTOM_PALETTES[variant.bottoms]), 0.08, 0.08);
     const skin = tint(SKIN_TONES[pick(SKIN_SETS[variant.skins])], 0.04, 0.06);
 
-    paint(rg.body, rg.cb++, top, bottom, skin);
-    paint(rg.leg, rg.cl++, top, bottom, skin);
-    paint(rg.leg, rg.cl++, top, bottom, skin);
-    paint(rg.arm, rg.ca++, top, bottom, skin);
-    paint(rg.arm, rg.ca++, top, bottom, skin);
+    const slot = rg.cb++;
+    paint(rg.body, slot, top, bottom, skin);
+    paint(rg.head, slot, top, bottom, skin);
+    for (const e of [0, 1]) {
+      paint(rg.leg, slot * 2 + e, top, bottom, skin);
+      paint(rg.shin, slot * 2 + e, top, bottom, skin);
+      paint(rg.arm, slot * 2 + e, top, bottom, skin);
+      paint(rg.fore, slot * 2 + e, top, bottom, skin);
+    }
   }
   for (const rg of rig) {
     if (!rg) continue;
-    for (const im of [rg.body, rg.leg, rg.arm]) {
+    for (const im of [rg.body, rg.leg, rg.arm, rg.shin, rg.fore, rg.head]) {
+      if (!im) continue;
       for (const name of ['iTop', 'iBottom', 'iSkin']) im.geometry.attributes[name].needsUpdate = true;
     }
   }
@@ -207,9 +263,10 @@ export function createPeople() {
   // ---- per-frame buffers -----------------------------------------------------
   const px = new Float32Array(people.length);
   const pz = new Float32Array(people.length);
+  const pv = new Float32Array(people.length);
   const hxv = new Float32Array(people.length);
   const hzv = new Float32Array(people.length);
-  const tooClose = new Uint8Array(people.length);
+  const lim = new Float32Array(people.length);
 
   let targetDensity = 1;
   let clock = 0;
@@ -236,15 +293,17 @@ export function createPeople() {
     for (const rg of rig) if (rg) { rg.vis = 0; rg.ib = 0; rg.il = 0; rg.ia = 0; }
     for (let i = 0; i < shown; i++) rig[people[i].vi].vis++;
 
-    // pass 1: positions and headings
+    // pass 1: positions, headings, current speeds
     for (let i = 0; i < shown; i++) {
       samplePerson(people[i], tmpS);
       px[i] = tmpS.x; pz[i] = tmpS.z;
+      pv[i] = people[i].v;
       hxv[i] = Math.sin(tmpS.h); hzv[i] = Math.cos(tmpS.h);
-      tooClose[i] = 0;
+      lim[i] = 1e3;
     }
 
-    // separation: only slow down if someone is AHEAD in the same lane direction
+    // following: limit speed to what the person ahead (same block, direction and lane) allows.
+    // People in the other lane do not block, so faster walkers overtake.
     for (let i = 0; i < shown; i++) {
       const a = people[i];
       for (let j = 0; j < shown; j++) {
@@ -252,8 +311,12 @@ export function createPeople() {
         const b = people[j];
         if (b.block !== a.block || b.dir !== a.dir) continue;
         const dx = px[j] - px[i], dz = pz[j] - pz[i];
-        if (dx * dx + dz * dz > MIN_GAP * MIN_GAP) continue;
-        if (dx * hxv[i] + dz * hzv[i] > 0) { tooClose[i] = 1; break; }
+        const ahead = dx * hxv[i] + dz * hzv[i];
+        if (ahead <= 0 || ahead > FOLLOW_LOOK) continue;
+        const side = Math.abs(dx * hzv[i] - dz * hxv[i]);
+        if (side > LANE_WIDTH) continue;
+        const allowed = pv[j] + Math.max(0, ahead - FOLLOW_GAP) * 1.2;
+        if (allowed < lim[i]) lim[i] = allowed;
       }
     }
 
@@ -271,8 +334,10 @@ export function createPeople() {
         }
       }
 
-      let target = person.speed;
-      if (tooClose[i]) target *= 0.4;
+      // slow drift in preferred speed, slower through corners, limited by whoever is ahead
+      let target = person.speed * (1 + 0.08 * Math.sin(clock * 0.25 + person.phase));
+      target *= 1 - 0.15 * person.corner;
+      if (lim[i] < target) target = lim[i];
       if (person.paused) target = 0;
       const dv = target - person.v;
       const step = ACCEL * dt;
@@ -286,42 +351,116 @@ export function createPeople() {
       if (person.walk > 1e4) person.walk -= 1e4;
 
       const amp = Math.min(MAX_SWING, v * 0.32);
-      const k = amp / MAX_SWING;
+      const k = amp / MAX_SWING;       // 0 = standing, 1 = full walk
       const idle = 1 - k;
-      const sw = Math.sin(person.walk) * amp;
+      const ph = person.walk;
+      const s = Math.sin(ph), c = Math.cos(ph);
 
       samplePerson(person, tmpS);
+      person.corner = tmpS.c;
 
-      // hip drop keeps the planted foot near the ground at the swing extremes
-      const dy = d.legH * (Math.cos(sw) - 1) * 0.6;
-      B.makeRotationY(tmpS.h);
-      B.setPosition(tmpS.x, CITY.sidewalkY + dy, tmpS.z);
+      // ---- leg angles (positive = leg swings BACK) and knees -----------------
+      const swL = s * amp, swR = -swL;
+      const thighL = d.thighL !== undefined ? d.thighL : d.legH * 0.5;
+      const shinL = d.legH - thighL;
+      const kneeL = KNEE_MAX * k * kneeCurve(ph) + 0.05 * k;
+      const kneeR = KNEE_MAX * k * kneeCurve(ph + Math.PI) + 0.05 * k;
 
-      // torso (carries head, hair, hat, bag): lean, counter-twist, weight shift, idle glance/sway
+      // pelvis height: keep the lowest foot on the ground (gives the natural vertical bob)
+      let dy;
+      if (rg.shin) {
+        const reachL = thighL * Math.cos(swL) + shinL * Math.cos(swL + kneeL);
+        const reachR = thighL * Math.cos(swR) + shinL * Math.cos(swR + kneeR);
+        dy = Math.max(reachL, reachR) - d.legH;
+      } else {
+        dy = d.legH * (Math.cos(swL) - 1) * 0.6;
+      }
+
+      // ---- pelvis: yaw against the shoulders, shifts sideways over the stance leg ----
+      const pelvisYaw = -s * 0.07 * k;
+      const lat = -c * 0.025 * k * person.sway
+        + Math.sin(clock * 0.4 + person.phase) * 0.02 * idle          // weight shift when standing
+        + Math.sin(clock * 0.23 + person.phase * 1.7) * 0.05 * k;     // meander within the lane
+      B.makeRotationY(tmpS.h + pelvisYaw);
+      B.setPosition(
+        tmpS.x + Math.cos(tmpS.h) * lat,
+        CITY.sidewalkY + dy,
+        tmpS.z - Math.sin(tmpS.h) * lat
+      );
+
+      // ---- torso: lean, shoulder counter-twist, trunk roll, corner banking ------------
+      const bankTarget = tmpS.c ? person.dir * Math.min(0.14, (v * v) / (CORNER_R * 9.8) * 0.8) : 0;
+      person.bank += (bankTarget - person.bank) * Math.min(1, dt * 6);
+
       const lean = person.lean * (0.4 + 0.6 * k);
-      const twist = -Math.sin(person.walk) * 0.22 * k
-        + Math.sin(clock * 0.55 + person.phase) * 0.30 * idle;
-      const roll = Math.sin(person.walk) * 0.035 * k
-        + Math.sin(clock * 0.7 + person.phase) * 0.018 * idle;
+      // shoulders turn +s*0.13, pelvis turns -s*0.07, so relative to the pelvis it is +s*0.20
+      const twist = s * 0.20 * k + Math.sin(clock * 0.55 + person.phase) * 0.30 * idle;
+      const roll = c * 0.03 * k * person.sway
+        + Math.sin(clock * 0.7 + person.phase) * 0.018 * idle
+        + person.bank;
       R.makeRotationFromEuler(eul.set(lean, twist, roll, 'YXZ'));
       frame(B, 0, d.legH, 0, R, Mt);
-      rg.body.setMatrixAt(rg.ib++, Mt);
+      const bi = rg.ib++;
+      rg.body.setMatrixAt(bi, Mt);
 
-      // legs
-      RX.makeRotationX(sw);
+      // ---- head (optional part): stabilises against the torso, leads into corners, glances ----
+      if (rg.head) {
+        const lookTarget = -person.dir * 0.45 * person.corner;
+        person.look += (lookTarget - person.look) * Math.min(1, dt * 3);
+        const glance = Math.sin(clock * 0.37 + person.phase)
+          * Math.sin(clock * 0.11 + person.phase * 2) * 0.45;
+        const yaw = -twist * 0.8 + person.look + glance;
+        const pitch = -lean * 0.6;
+        R.makeRotationFromEuler(eul.set(pitch, yaw, -roll * 0.5, 'YXZ'));
+        frame(Mt, 0, d.neckY !== undefined ? d.neckY : d.shoulderY + 0.02, 0, R, M);
+        rg.head.setMatrixAt(bi, M);
+      }
+
+      // ---- legs ------------------------------------------------------------------
+      const li = rg.il; rg.il += 2;
+      RX.makeRotationX(swL);
       frame(B, -d.hipX, d.legH, 0, RX, M);
-      rg.leg.setMatrixAt(rg.il++, M);
-      RX.makeRotationX(-sw);
+      rg.leg.setMatrixAt(li, M);
+      if (rg.shin) {
+        RK.makeRotationX(kneeL);
+        frame(M, 0, -thighL, 0, RK, M2);
+        rg.shin.setMatrixAt(li, M2);
+      }
+      RX.makeRotationX(swR);
       frame(B, +d.hipX, d.legH, 0, RX, M);
-      rg.leg.setMatrixAt(rg.il++, M);
+      rg.leg.setMatrixAt(li + 1, M);
+      if (rg.shin) {
+        RK.makeRotationX(kneeR);
+        frame(M, 0, -thighL, 0, RK, M2);
+        rg.shin.setMatrixAt(li + 1, M2);
+      }
 
-      // arms swing opposite to the leg on the same side
-      RX.makeRotationX(-sw * 0.8);
+      // ---- arms: swing opposite to the leg on the same side, elbow bends going forward ----
+      const aSw = ARM_SWING * person.armSwing;
+      const armRange = MAX_SWING * aSw + 1e-4;
+      const aL = -swL * aSw, aR = -swR * aSw;          // negative = arm forward
+      const eL = ELBOW_BASE + k * (0.06 + ELBOW_SWING * Math.max(0, -aL / armRange));
+      const eR = ELBOW_BASE + k * (0.06 + ELBOW_SWING * Math.max(0, -aR / armRange));
+      const abd = 0.06 + 0.02 * idle;                  // arms hang slightly away from the body
+      const upperL = d.upperL !== undefined ? d.upperL : d.h * 0.18;
+      const ai = rg.ia; rg.ia += 2;
+
+      rotXZ(RX, aL, -abd);
       frame(Mt, -d.shX, d.shoulderY, 0, RX, M);
-      rg.arm.setMatrixAt(rg.ia++, M);
-      RX.makeRotationX(+sw * 0.8);
+      rg.arm.setMatrixAt(ai, M);
+      if (rg.fore) {
+        RK.makeRotationX(-eL);
+        frame(M, 0, -upperL, 0, RK, M2);
+        rg.fore.setMatrixAt(ai, M2);
+      }
+      rotXZ(RX, aR, +abd);
       frame(Mt, +d.shX, d.shoulderY, 0, RX, M);
-      rg.arm.setMatrixAt(rg.ia++, M);
+      rg.arm.setMatrixAt(ai + 1, M);
+      if (rg.fore) {
+        RK.makeRotationX(-eR);
+        frame(M, 0, -upperL, 0, RK, M2);
+        rg.fore.setMatrixAt(ai + 1, M2);
+      }
     }
 
     for (const rg of rig) {
@@ -332,6 +471,9 @@ export function createPeople() {
       rg.body.instanceMatrix.needsUpdate = true;
       rg.leg.instanceMatrix.needsUpdate = true;
       rg.arm.instanceMatrix.needsUpdate = true;
+      if (rg.shin) { rg.shin.count = rg.vis * 2; rg.shin.instanceMatrix.needsUpdate = true; }
+      if (rg.fore) { rg.fore.count = rg.vis * 2; rg.fore.instanceMatrix.needsUpdate = true; }
+      if (rg.head) { rg.head.count = rg.vis; rg.head.instanceMatrix.needsUpdate = true; }
     }
   };
 
