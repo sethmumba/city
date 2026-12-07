@@ -32,6 +32,8 @@ import { setupBackground } from './sim/background.js';
 import { createDebug } from './ui/debug.js';
 import { createClouds, updateClouds, applyCloudCover } from './weather/clouds.js';
 import { updateFog } from './weather/fog.js';
+import { createRain, updateRain } from './weather/rain.js';
+import { initWetness, setWetness } from './weather/wet.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -50,6 +52,9 @@ const skyState = createSky(scene, camera);
 
 // Clouds (step 5a part 2): drifting layer driven by STATE.cloudCover / wind.
 const clouds = createClouds(scene);
+
+// Rain (step 5b part 1): streaks in a box around the camera target.
+const rain = createRain(scene);
 
 const controls = createControls(camera, renderer.domElement);
 
@@ -84,6 +89,9 @@ scene.add(roads);
 const buildings = createBuildings();
 enableShadows(buildings, { cast: true, receive: true });
 scene.add(buildings);
+
+// Wet surfaces: cache the shared road/sidewalk/facade materials once.
+initWetness(roads, buildings);
 
 const streetlights = createStreetlights();
 enableShadows(streetlights, { cast: false, receive: true });
@@ -157,7 +165,7 @@ document.body.appendChild(renderer.domElement);
 const nightOut = { windowFactor: 0, lampFactor: 0 };
 function applyHour() {
   updateLights(lights, STATE.hour);
-  applyCloudCover(lights, STATE.hour, STATE.cloudCover);
+  applyCloudCover(lights, STATE.hour, STATE.cloudCover, STATE.rain);
 
   // Fog colour matches the horizon colour at every hour; set initially for noon.
   const horizonHex = lightingAt(STATE.hour).horizon;
@@ -216,6 +224,8 @@ function animate() {
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
   updateClouds();
+  updateRain(controls.target, MOTION.elapsed);
+  setWetness(STATE.wetness);
   if (cars.userData.update) cars.userData.update(DELTA.motion);
   if (people.userData.update) people.userData.update(DELTA.motion);
   renderer.render(scene, camera);

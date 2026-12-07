@@ -158,10 +158,10 @@ export function updateClouds() {
 
 // Scale sun / hemisphere light and soften shadows as cloud cover rises.
 // Clear (cover 0) leaves everything exactly as keyframes set it.
-export function applyCloudCover(lights, hour, cover) {
+export function applyCloudCover(lights, hour, cover, rain = 0) {
   const l = lightingAt(hour);
   const { sun, hemi } = lights;
-  sun.intensity = Math.max(l.sunIntensity, 0) * (1 - 0.6 * cover);
+  sun.intensity = Math.max(l.sunIntensity, 0) * (1 - 0.6 * cover) * (1 - 0.15 * rain);
   hemi.intensity = Math.max(l.hemiIntensity, 1.2) * (1 - 0.25 * cover);
   sun.shadow.radius = 3 + 2 * cover; // 3 (clear) -> 5 (overcast, softer)
 }

@@ -630,5 +630,9 @@ export function createRoads() {
     .reduce((s, b) => s + b.triangles, 0) + hi * 20;
   console.log('[roads] meshes:', g.children.length, '| triangles:', Math.round(tris));
 
+  // Expose shared materials so the wet-surfaces step can cache them once.
+  g.userData.roadMat = roadMat;
+  g.userData.sidewalkMat = sidewalkMat;
+
   return g;
 }
