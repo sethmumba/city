@@ -224,7 +224,7 @@ function animate() {
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
   updateClouds();
-  updateRain(controls.target, MOTION.elapsed);
+  updateRain(camera.position, MOTION.elapsed);
   setWetness(STATE.wetness);
   if (cars.userData.update) cars.userData.update(DELTA.motion);
   if (people.userData.update) people.userData.update(DELTA.motion);

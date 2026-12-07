@@ -10,7 +10,7 @@ const COUNT = 144;          // puffs
 const RADIUS = 1800;        // covers city and beyond
 const LAYER_Y = 300;        // centre height; y in [260, 340]
 const LAYER_SPREAD = 80;
-const BASE_SIZE = 55;       // puff half-width
+const BASE_SIZE = 380;       // puff half-width
 const WIND_SCALE = 0.3;     // m/s per unit of windSpeed
 
 let mesh;
@@ -140,7 +140,8 @@ export function updateClouds() {
   const half = RADIUS - BASE_SIZE;
   const wrap = 2 * half;
 
-  const count = mesh.count;
+    const count = COUNT;
+  mesh.count = Math.min(COUNT, Math.round(COUNT * Math.min(1, cover * 1.25)));
   for (let i = 0; i < count; i++) {
     mesh.getMatrixAt(i, _m);
     _m.decompose(_v, _q, _s);

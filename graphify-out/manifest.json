@@ -1,0 +1,224 @@
+{
+  "package.json": {
+    "mtime": 1796492655.0973332,
+    "seen": 1796603210.7490168,
+    "ast_hash": "b9442e727964676c637a611ae61b4901",
+    "semantic_hash": "b9442e727964676c637a611ae61b4901"
+  },
+  "src/agents/people.js": {
+    "mtime": 1796577551.3837743,
+    "seen": 1796603210.7490168,
+    "ast_hash": "5a20d85c6be7c2252c11c090cb1dead8",
+    "semantic_hash": "5a20d85c6be7c2252c11c090cb1dead8"
+  },
+  "src/agents/personModels.js": {
+    "mtime": 1796601778.1365182,
+    "seen": 1796603210.7490168,
+    "ast_hash": "0c63730c710e9669e7fed63091b5f50c",
+    "semantic_hash": "0c63730c710e9669e7fed63091b5f50c"
+  },
+  "src/city/buildings.js": {
+    "mtime": 1796598725.3015869,
+    "seen": 1796603210.7490168,
+    "ast_hash": "b6c6c8f56d3c8d7e246de70bfc8a26ff",
+    "semantic_hash": "b6c6c8f56d3c8d7e246de70bfc8a26ff"
+  },
+  "src/city/ground.js": {
+    "mtime": 1796588495.3917377,
+    "seen": 1796603210.7490168,
+    "ast_hash": "30390db880f2d14c64fbd48ad2e2624a",
+    "semantic_hash": "30390db880f2d14c64fbd48ad2e2624a"
+  },
+  "src/city/marketStalls.js": {
+    "mtime": 1796544676.1255999,
+    "seen": 1796603210.7490168,
+    "ast_hash": "2e0b8788c688fc0d5aa2b8c1401fe0c7",
+    "semantic_hash": "2e0b8788c688fc0d5aa2b8c1401fe0c7"
+  },
+  "src/city/parks.js": {
+    "mtime": 1796599724.5600252,
+    "seen": 1796603210.7490168,
+    "ast_hash": "2e435a6ea9c74ff1fac1a1c70f73b2d1",
+    "semantic_hash": "2e435a6ea9c74ff1fac1a1c70f73b2d1"
+  },
+  "src/city/roads.js": {
+    "mtime": 1796530780.2786064,
+    "seen": 1796603210.7490168,
+    "ast_hash": "1683030f97ee87a5fb5b93bdc81673e4",
+    "semantic_hash": "1683030f97ee87a5fb5b93bdc81673e4"
+  },
+  "src/city/shops.js": {
+    "mtime": 1796600983.0307193,
+    "seen": 1796603210.7490168,
+    "ast_hash": "6ebc202fa18824d1496d3c065be4735d",
+    "semantic_hash": "6ebc202fa18824d1496d3c065be4735d"
+  },
+  "src/city/streetlights.js": {
+    "mtime": 1796601665.8188822,
+    "seen": 1796603210.7490168,
+    "ast_hash": "647a9bcdbc4f98ac03f1fd9737d7db40",
+    "semantic_hash": "647a9bcdbc4f98ac03f1fd9737d7db40"
+  },
+  "src/city/trees.js": {
+    "mtime": 1796600825.6215873,
+    "seen": 1796603210.7490168,
+    "ast_hash": "bdf4625ea659f5b85245f976fe7b3f37",
+    "semantic_hash": "bdf4625ea659f5b85245f976fe7b3f37"
+  },
+  "src/config.js": {
+    "mtime": 1796535382.8868299,
+    "seen": 1796603210.7490168,
+    "ast_hash": "b7b97fb284a14a8815bedae4738120b3",
+    "semantic_hash": "b7b97fb284a14a8815bedae4738120b3"
+  },
+  "src/lighting/night.js": {
+    "mtime": 1796591021.5533552,
+    "seen": 1796603210.7490168,
+    "ast_hash": "b0e7953f81e49380adf1db905501707c",
+    "semantic_hash": "b0e7953f81e49380adf1db905501707c"
+  },
+  "src/lights.js": {
+    "mtime": 1796531364.6256459,
+    "seen": 1796603210.7490168,
+    "ast_hash": "970be67ede5fdbf4022ef4ad35e84371",
+    "semantic_hash": "970be67ede5fdbf4022ef4ad35e84371"
+  },
+  "src/main.js": {
+    "mtime": 1796601881.1088674,
+    "seen": 1796603210.7490168,
+    "ast_hash": "3495a8f8c1a27cd56742d3be83623c7c",
+    "semantic_hash": "3495a8f8c1a27cd56742d3be83623c7c"
+  },
+  "src/scene.js": {
+    "mtime": 1796596696.06038,
+    "seen": 1796603210.7490168,
+    "ast_hash": "aa6e77bcd5777355531b430a1d60b1e5",
+    "semantic_hash": "aa6e77bcd5777355531b430a1d60b1e5"
+  },
+  "src/sim/background.js": {
+    "mtime": 1796586351.588022,
+    "seen": 1796603210.7490168,
+    "ast_hash": "d53c5b6c158ae36d9d3654329e851da1",
+    "semantic_hash": "d53c5b6c158ae36d9d3654329e851da1"
+  },
+  "src/sky.js": {
+    "mtime": 1796590297.586852,
+    "seen": 1796603210.7490168,
+    "ast_hash": "5b3b29034f4eefb49038456f65c94182",
+    "semantic_hash": "5b3b29034f4eefb49038456f65c94182"
+  },
+  "src/state/index.js": {
+    "mtime": 1796578472.3600924,
+    "seen": 1796603210.7490168,
+    "ast_hash": "98db8b829409c337c7abcd65bb1d6af3",
+    "semantic_hash": "98db8b829409c337c7abcd65bb1d6af3"
+  },
+  "src/traffic/carModels.js": {
+    "mtime": 1796599775.3337617,
+    "seen": 1796603210.7490168,
+    "ast_hash": "a2198c6841318deb6af3fbf01cded0e0",
+    "semantic_hash": "a2198c6841318deb6af3fbf01cded0e0"
+  },
+  "src/traffic/cars.js": {
+    "mtime": 1796572525.4784641,
+    "seen": 1796603210.7490168,
+    "ast_hash": "55ee62629d5c80c11e764285bd02e98c",
+    "semantic_hash": "55ee62629d5c80c11e764285bd02e98c"
+  },
+  "src/traffic/debug.js": {
+    "mtime": 1796570806.414961,
+    "seen": 1796603210.7490168,
+    "ast_hash": "5124b460f5052e8109718a3a83342dae",
+    "semantic_hash": "5124b460f5052e8109718a3a83342dae"
+  },
+  "src/traffic/graph.js": {
+    "mtime": 1796548201.4316616,
+    "seen": 1796603210.7490168,
+    "ast_hash": "8b23be594db9db68e36b48ab4ccc2865",
+    "semantic_hash": "8b23be594db9db68e36b48ab4ccc2865"
+  },
+  "src/traffic/signals.js": {
+    "mtime": 1796571118.0023408,
+    "seen": 1796603210.7490168,
+    "ast_hash": "2beae045781f1d3b3cebb431c96051b8",
+    "semantic_hash": "2beae045781f1d3b3cebb431c96051b8"
+  },
+  "src/ui/debug.js": {
+    "mtime": 1796589485.2386658,
+    "seen": 1796603210.7490168,
+    "ast_hash": "b3f9f883f331e8e39b689dca1b48d5d6",
+    "semantic_hash": "b3f9f883f331e8e39b689dca1b48d5d6"
+  },
+  "src/ui/panel.js": {
+    "mtime": 1796586517.68899,
+    "seen": 1796603210.7490168,
+    "ast_hash": "66c647d40b73f3814f97574ba1b7bed9",
+    "semantic_hash": "66c647d40b73f3814f97574ba1b7bed9"
+  },
+  "src/weather/clouds.js": {
+    "mtime": 1796589949.271727,
+    "seen": 1796603210.7490168,
+    "ast_hash": "5df809f41abc6d6ef27ed73d65e40c4d",
+    "semantic_hash": "5df809f41abc6d6ef27ed73d65e40c4d"
+  },
+  "src/weather/fog.js": {
+    "mtime": 1796590535.1559217,
+    "seen": 1796603210.7490168,
+    "ast_hash": "bd0a058f1fb540fd65a0e456522317df",
+    "semantic_hash": "bd0a058f1fb540fd65a0e456522317df"
+  },
+  "src/weather/weather.js": {
+    "mtime": 1796587232.1538868,
+    "seen": 1796603210.7490168,
+    "ast_hash": "a8e84736587d81c287a50a25e208cd1f",
+    "semantic_hash": "a8e84736587d81c287a50a25e208cd1f"
+  },
+  "tools/debug.cjs": {
+    "mtime": 1796592280.6117342,
+    "seen": 1796603210.7490168,
+    "ast_hash": "058696b389f56e20ac4c58e78815028c",
+    "semantic_hash": "058696b389f56e20ac4c58e78815028c"
+  },
+  "tools/measure.cjs": {
+    "mtime": 1796591675.4291928,
+    "seen": 1796603210.7490168,
+    "ast_hash": "11e86044c6e7f82528a483d3481520a0",
+    "semantic_hash": "11e86044c6e7f82528a483d3481520a0"
+  },
+  "tools/read.cjs": {
+    "mtime": 1796596293.342629,
+    "seen": 1796603210.7490168,
+    "ast_hash": "561baa9fb8a68ab2939f1453922c1a8f",
+    "semantic_hash": "561baa9fb8a68ab2939f1453922c1a8f"
+  },
+  "tools/test.cjs": {
+    "mtime": 1796591929.5245118,
+    "seen": 1796603210.7490168,
+    "ast_hash": "06059adc1dac974633346d06dcfca018",
+    "semantic_hash": "06059adc1dac974633346d06dcfca018"
+  },
+  "CLAUDE.md": {
+    "mtime": 1796591205.9077144,
+    "seen": 1796603210.7490168,
+    "ast_hash": "e27f73466a33d627a83e8899b8269722",
+    "semantic_hash": "e27f73466a33d627a83e8899b8269722"
+  },
+  "TODO.md": {
+    "mtime": 1796534661.7407346,
+    "seen": 1796603210.7490168,
+    "ast_hash": "a7b9a6dd204a85816b73329b67b43034",
+    "semantic_hash": "a7b9a6dd204a85816b73329b67b43034"
+  },
+  "WORLD.md": {
+    "mtime": 1796529086.2778738,
+    "seen": 1796603210.7490168,
+    "ast_hash": "d5f4614f7af063f6064d2b93591e764e",
+    "semantic_hash": "d5f4614f7af063f6064d2b93591e764e"
+  },
+  "memory/step-4c-people.md": {
+    "mtime": 1796574605.79462,
+    "seen": 1796603210.7490168,
+    "ast_hash": "006014aae64edc2de3bc3a1dc8c20585",
+    "semantic_hash": "006014aae64edc2de3bc3a1dc8c20585"
+  }
+}

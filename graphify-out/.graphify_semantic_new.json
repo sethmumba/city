@@ -1,0 +1,813 @@
+{
+  "nodes": [
+    {
+      "id": "claude_md_project_instructions",
+      "label": "City Simulation project instructions (CLAUDE.md)",
+      "file_type": "document",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_world_state",
+      "label": "World state (single source of truth)",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_sim_clock",
+      "label": "Simulation clock",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_motion_clock",
+      "label": "Motion clock",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_two_clock_system",
+      "label": "Two separate clocks",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_city_layout",
+      "label": "City layout 8x8 blocks",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_traffic_system",
+      "label": "Traffic system",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_people_system",
+      "label": "People system",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_traffic_light_system",
+      "label": "Traffic light lenses",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_intersection_index",
+      "label": "Intersection index helper",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_weather_system",
+      "label": "Weather system",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_buildings_system",
+      "label": "Buildings system",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "claude_md_performance_budget",
+      "label": "Performance budget",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "instructions_md_working_instructions",
+      "label": "Working instructions (INSTRUCTIONS.md)",
+      "file_type": "document",
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "instructions_md_aces_tone_mapping",
+      "label": "ACES tone mapping",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "instructions_md_stylised_realism",
+      "label": "Stylised realism",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "instructions_md_instanced_objects",
+      "label": "Instanced repeated objects",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "instructions_md_plain_controls",
+      "label": "Plain controls interface",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "todo_md_step_8b",
+      "label": "TODO step 8b polish",
+      "file_type": "document",
+      "source_file": "C:\\dev\\CITY\\TODO.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "world_md_city_simulation",
+      "label": "City simulation (WORLD.md)",
+      "file_type": "document",
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "world_md_districts_map",
+      "label": "Districts map R/C/D/P/W/I",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "world_md_road_cross_section",
+      "label": "Road cross-section",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "world_md_left_hand_traffic",
+      "label": "Traffic drives on the left",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "world_md_shop_hours",
+      "label": "Shop open hours 07:00-20:00",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "world_md_camera_system",
+      "label": "OrbitControls camera",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "world_md_performance_budget",
+      "label": "Performance budget (WORLD.md)",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_html_page",
+      "label": "City Simulation HTML page",
+      "file_type": "document",
+      "source_file": "C:\\dev\\CITY\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_html_loading_overlay",
+      "label": "Loading overlay",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "index_html_canvas",
+      "label": "Canvas element",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\index.html",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "memory_step_4c_people",
+      "label": "Step 4c people memory",
+      "file_type": "document",
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "memory_step_4c_people_sidewalk_loops",
+      "label": "People sidewalk loops",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "memory_step_4c_person_models",
+      "label": "18-model people library",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "memory_step_4c_set_density",
+      "label": "setDensity hook",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "memory_step_4c_set_umbrellas",
+      "label": "setUmbrellas no-op hook",
+      "file_type": "concept",
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_world_state",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_sim_clock",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_motion_clock",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_two_clock_system",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_city_layout",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_traffic_system",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_people_system",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_traffic_light_system",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_intersection_index",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_weather_system",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_buildings_system",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_project_instructions",
+      "target": "claude_md_performance_budget",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_sim_clock",
+      "target": "claude_md_world_state",
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_motion_clock",
+      "target": "claude_md_world_state",
+      "relation": "shares_data_with",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_two_clock_system",
+      "target": "claude_md_sim_clock",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_two_clock_system",
+      "target": "claude_md_motion_clock",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_traffic_system",
+      "target": "claude_md_traffic_light_system",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_traffic_system",
+      "target": "claude_md_intersection_index",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_people_system",
+      "target": "memory_step_4c_people_sidewalk_loops",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "instructions_md_working_instructions",
+      "target": "instructions_md_aces_tone_mapping",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "instructions_md_working_instructions",
+      "target": "instructions_md_stylised_realism",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "instructions_md_working_instructions",
+      "target": "instructions_md_instanced_objects",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "instructions_md_working_instructions",
+      "target": "instructions_md_plain_controls",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "world_md_city_simulation",
+      "target": "world_md_districts_map",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "world_md_city_simulation",
+      "target": "world_md_road_cross_section",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "world_md_city_simulation",
+      "target": "world_md_left_hand_traffic",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "world_md_city_simulation",
+      "target": "world_md_shop_hours",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "world_md_city_simulation",
+      "target": "world_md_camera_system",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "world_md_city_simulation",
+      "target": "world_md_performance_budget",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\WORLD.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "index_html_page",
+      "target": "index_html_loading_overlay",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "index_html_page",
+      "target": "index_html_canvas",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\index.html",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "memory_step_4c_people",
+      "target": "memory_step_4c_people_sidewalk_loops",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "memory_step_4c_people",
+      "target": "memory_step_4c_person_models",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "memory_step_4c_people",
+      "target": "memory_step_4c_set_density",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "memory_step_4c_people",
+      "target": "memory_step_4c_set_umbrellas",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\memory\\step-4c-people.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_performance_budget",
+      "target": "world_md_performance_budget",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "claude_md_city_layout",
+      "target": "world_md_districts_map",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "instructions_md_stylised_realism",
+      "target": "world_md_city_simulation",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.7,
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "instructions_md_instanced_objects",
+      "target": "claude_md_buildings_system",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\dev\\CITY\\INSTRUCTIONS.md",
+      "source_location": null,
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [
+    {
+      "id": "claude_md_two_clock_system_group",
+      "label": "Two separate clocks",
+      "nodes": [
+        "claude_md_sim_clock",
+        "claude_md_motion_clock",
+        "claude_md_world_state"
+      ],
+      "relation": "participate_in",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md"
+    },
+    {
+      "id": "claude_md_traffic_signal_group",
+      "label": "Traffic signal system",
+      "nodes": [
+        "claude_md_traffic_system",
+        "claude_md_traffic_light_system",
+        "claude_md_intersection_index"
+      ],
+      "relation": "implement",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md"
+    },
+    {
+      "id": "memory_step_4c_people_group",
+      "label": "People sidewalk loop system",
+      "nodes": [
+        "claude_md_people_system",
+        "memory_step_4c_people_sidewalk_loops",
+        "memory_step_4c_person_models"
+      ],
+      "relation": "implement",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\dev\\CITY\\CLAUDE.md"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

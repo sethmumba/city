@@ -12,19 +12,19 @@ let sidewalkBaseRough = 0.90, sidewalkBaseColor = COLOUR.sidewalk;
 const facadeMats = [];
 const facadeBase = []; // { mat, rough, color }
 let ready = false;
-
+let lastW = -1;
 // Fully-wet targets.
 const ROAD_WET_ROUGH = 0.25;
 const SIDEWALK_WET_ROUGH = 0.30;
 const ROAD_DARK_TO = 0.80;   // roads up to ~20% darker when wet
 const SIDEWALK_DARK_TO = 0.85; // sidewalks up to ~15% darker
 
+const _dry = new THREE.Color();
+const _wet = new THREE.Color();
 function darkerHex(hex, to, w) {
-  // interpolate between the dry colour and the fully-wet darkened colour
-  const c = new THREE.Color(hex);
-  const dry = new THREE.Color(hex).getHex();
-  const wet = c.clone().multiplyScalar(to).getHex();
-  return new THREE.Color(dry).lerp(new THREE.Color(wet), w).getHex();
+  _dry.setHex(hex);
+  _wet.setHex(hex).multiplyScalar(to);
+  return _dry.lerp(_wet, w).getHex();
 }
 
 export function initWetness(roadsGroup, buildingsGroup) {
@@ -53,7 +53,8 @@ export function initWetness(roadsGroup, buildingsGroup) {
 export function setWetness(w) {
   if (!ready) return;
   w = Math.max(0, Math.min(1, w));
-
+  if (Math.abs(w - lastW) < 0.005) return;
+  lastW = w;
   // Roads: roughness toward 0.25, colour up to ~20% darker.
   if (roadMat) {
     roadMat.roughness = roadBaseRough * (1 - w) + ROAD_WET_ROUGH * w;
