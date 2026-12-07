@@ -162,7 +162,7 @@ function frustum(yBot, yTop, rxBot, rzBot, rxTop, rzTop, o = {}) {
   return g;
 }
 
-function ell(rx, ry, rz, cx, cy, cz, segs = 5, rings = 3) {
+function ell(rx, ry, rz, cx, cy, cz, segs = 4, rings = 3) {
   const g = new THREE.SphereGeometry(1, segs, rings);
   g.scale(rx, ry, rz);
   g.translate(cx, cy, cz);

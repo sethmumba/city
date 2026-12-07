@@ -153,7 +153,7 @@ const glowMat = new THREE.MeshBasicMaterial({
 const DISC_Y = [0.33, 0, -0.33]; // red, amber, green relative to head centre (y = 4)
 const HEAD_Y = 4;
 
-const visorGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.18, 8, 1, true, Math.PI / 2, Math.PI)
+const visorGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.18, 6, 1, true, Math.PI / 2, Math.PI)
   .rotateX(Math.PI / 2); // axis along z, open side down
 
 const trafficLightGeo = mergeGeometries([
