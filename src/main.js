@@ -36,7 +36,8 @@ import { createRain, updateRain } from './weather/rain.js';
 import { initWetness, setWetness } from './weather/wet.js';
 import { createLightning } from './weather/lightning.js';
 import { applySeasonToTrees, cacheParkGrass, applySeasonToGrass, getSeasonSunMultiplier, applySeasonToParkTrees } from './weather/seasons.js';
-import { createSnow, updateSnow, initSnowCover, setSnowCover } from './weather/snow.js';
+import { createSnow, updateSnow } from './weather/snow.js';
+import { initSnowCover, setSnowCover } from './weather/snow-cover.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -145,17 +146,18 @@ scene.add(parks);
 // Cache park grass for seasonal colour
 cacheParkGrass(parks);
 
-// Snow cover: cache shared materials (roads, buildings, trees, parks)
-initSnowCover(roads, buildings, trees, parks);
-
 // Falling snow
 const snow = createSnow(scene);
+
 
 const shops = createShops();
 scene.add(shops);
 
 const stalls = createMarketStalls();
 scene.add(stalls);
+
+// Snow cover: ONE shared shader patch over every surface material.
+initSnowCover({ ground, roads, buildings, trees, parks, streetlights, cars, shops, stalls });
 
 // ---- People (step 4c) ----
 const people = createPeople();
@@ -265,7 +267,7 @@ function animate() {
   if (parks.userData.update) parks.userData.update(MOTION.elapsed);
   updateClouds();
   updateRain(controls.target, MOTION.elapsed);
-  updateSnow(controls.target, MOTION.elapsed);
+  updateSnow(camera.position, MOTION.elapsed);
   setWetness(STATE.wetness, STATE.snowDepth, STATE.ice);
   setSnowCover(STATE.snowDepth);
 

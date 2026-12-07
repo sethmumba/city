@@ -632,6 +632,19 @@ export function createGround() {
   water.renderOrder = 1;
   g.add(water);
 
+  // Translucent pale ice sheet on top of the water (setIce drives its opacity).
+  const iceMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdbe7ee, roughness: 0.55, metalness: 0,
+    transparent: true, opacity: 0, depthWrite: false,
+    clearcoat: 0.4, clearcoatRoughness: 0.4,
+  });
+  const ice = new THREE.Mesh(new THREE.PlaneGeometry(riverW, riverD), iceMat);
+  ice.rotation.x = -Math.PI / 2;
+  ice.position.set(0, CITY.waterY + 0.05, riverZ);
+  ice.visible = false;
+  ice.renderOrder = 2;
+  g.add(ice);
+
   // Foam / ripple strip along each wall (wall inner faces at riverZ0+1, riverZ1-1).
   const foamTex = makeTex(makeFoamCanvas(), { repeat: [riverW / FOAM_TILE, 1] });
   const foamMat = new THREE.MeshStandardMaterial({
@@ -655,6 +668,7 @@ export function createGround() {
   const WATER_ROUGH = 0.1;
   const ICE_ROUGH = 0.35;
   let iceAmount = 0;
+  let flowScale = 1; // water animation slows to 0 as the river freezes
   // ---- ice (setIce(amount)) ----
   // Ice whitens the water and raises its roughness. Rebuilt from the base colour
   // every call so it thaws cleanly. Snow-covered/less glossy as it thickens.
@@ -665,6 +679,12 @@ export function createGround() {
       .lerp(ICE_COLOUR, iceAmount * 0.9);
     waterMat.roughness = WATER_ROUGH + (ICE_ROUGH - WATER_ROUGH) * iceAmount;
     waterMat.opacity = 0.86 + 0.12 * iceAmount;
+    // Translucent ice sheet fades in with ice; snow settles on it too.
+    ice.visible = iceAmount > 0.01;
+    iceMat.opacity = iceAmount * 0.82;
+    ice.position.y = riverSmoothed + 0.05;
+    // Flow slows to a stop as the river freezes.
+    flowScale = 1 - 0.95 * iceAmount;
   };
   // ---- river level (setRiver(level)) ----
   // Water surface y = waterY + riverLevel * 1.5, smoothed, clamped so it never
@@ -680,6 +700,7 @@ export function createGround() {
     water.position.y = riverSmoothed;
     foamN.position.y = riverSmoothed + 0.02;
     foamS.position.y = riverSmoothed + 0.02;
+    ice.position.y = riverSmoothed + 0.05;
 
     // browner as it rises
     waterMat.color.copy(WATER_BASE).lerp(WATER_BROWN, clamp01(level * 0.8)).lerp(ICE_COLOUR, iceAmount * 0.9);
@@ -716,7 +737,7 @@ export function createGround() {
 
   // Optional animation: call every frame with elapsed seconds.
   g.userData.update = (t) => {
-    const speed = 0.012 + 0.03 * Math.max(0, riverLevel);
+    const speed = (0.012 + 0.03 * Math.max(0, riverLevel)) * flowScale;
     waterNormal.offset.set((t * speed) % 1, (t * speed * 0.33) % 1);
     // second layer runs across and against the first, so ripples cross
     waterNormal2.offset.set((-t * speed * 0.6) % 1, (t * speed * 0.9) % 1);
@@ -725,6 +746,7 @@ export function createGround() {
 
   g.userData.setRiver = setRiver;
   g.userData.setIce = setIce;
+  g.userData.iceMat = iceMat;
 
   return g;
 }

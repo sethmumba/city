@@ -98,8 +98,8 @@ export function setWetness(w, snowDepth = 0, ice = 0) {
   if (!moved(w, lastW) && !moved(snow, lastS) && !moved(ice, lastI)) return;
   lastW = w; lastS = snow; lastI = ice;
 
-  if (road) apply(road, w, snow, ice);
-  if (sidewalk) apply(sidewalk, w, snow, ice);
-  if (roof) apply(roof, w, snow, ice);
+  if (road) apply(road, w, 0, ice);
+  if (sidewalk) apply(sidewalk, w, 0, ice);
+  if (roof) apply(roof, w, 0, ice);
   for (let i = 0; i < facades.length; i++) apply(facades[i], w, 0, 0);
 }

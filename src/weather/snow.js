@@ -1,76 +1,38 @@
-// src/weather/snow.js — falling snow and snow cover on surfaces.
-// Falling snow like rain.js: one InstancedMesh up to 8000 flakes in a box around the camera.
-// Snow cover from STATE.snowDepth: lightens/desaturates roofs, ground, sidewalks, tree foliage.
-// Roads stay darker and wetter (blend only 40% as much). Never whiten windows.
+// src/weather/snow.js — falling snow only. Snow cover lives in snow-cover.js.
+//
+// Soft round flakes: one InstancedBufferGeometry of camera-facing quads with a
+// radial-alpha canvas texture (made once). Three depth layers (near/mid/far) with
+// different size, speed and brightness. All motion is in the vertex shader; the
+// lattice wraps around the camera's ground position so flakes never stick to it.
+// No per-frame allocation. Reads STATE.snowfall / wind only.
 import * as THREE from 'three';
-import { STATE, MOTION } from '../state/index.js';
-import { COLOUR, CITY, smoothstep } from '../config.js';
+import { STATE } from '../state/index.js';
 
-const _c = new THREE.Color();
-
-// Snow cover target colour (slightly blue-tinted white)
-const SNOW_COVER = new THREE.Color(0xe8eef2);
-
-// Snow roughness when fully covered
-const SNOW_ROUGH = 0.9;
-
-// Tuning
-const MAX_FLAKES = 8000;
-const BOX_H = 300;     // m, from ground up
-const NEAR_BOX = 60;   // m around camera (x, z)
-const FAR_BOX = 280;   // m around camera target (x, z)
-const FALL_SPEED = 1.5; // m/s base
-const WIND_DRIFT = 5;  // sideways drift per m/s wind
+const MAX_FLAKES = 10000;
+const BOX = 260;      // m, horizontal wrap box around the camera ground position
+const BOX_H = 300;    // m, vertical span (ground to 300 m)
+const BASE_FALL = 1.2; // m/s, scaled per layer in the shader
 
 let root = null;
 let flakes = null;
 let flakeGeo = null;
 let flakeMat = null;
+let flakeTex = null;
 let lastTime = null;
-let fallAccum = 0;   // accumulated fall distance (like rain.js)
 let clock = 0;
+let fall = 0;
+const windOff = { x: 0, z: 0 };
 
 const U = {
   uTime: { value: 0 },
   uFall: { value: 0 },
-  uSlantX: { value: 0 },
-  uSlantZ: { value: 0 },
-  uNearBox: { value: NEAR_BOX },
-  uFarBox: { value: FAR_BOX },
+  uWindOff: { value: new THREE.Vector2() },
+  uCamera: { value: new THREE.Vector3() },
+  uBox: { value: BOX },
   uBoxH: { value: BOX_H },
-  uCameraTarget: { value: new THREE.Vector3() },
 };
 
-// Deterministic PRNG for flake placement (local, never touches shared rand)
-let snowSeed = 0x9e3779b9;
-function srnd() {
-  snowSeed |= 0;
-  snowSeed = (snowSeed + 0x6d2b79f5) | 0;
-  let t = Math.imul(snowSeed ^ (snowSeed >>> 15), 1 | snowSeed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t >>> 14) >>> 0) / 4294967296;
-}
-
-// Instanced quad geometry (local y 0..1)
-function makeFlakeGeometry(count, rngSeed) {
-  const base = new THREE.PlaneGeometry(1, 1);
-  base.translate(0, 0.5, 0);
-  const geo = new THREE.InstancedBufferGeometry().copy(base);
-  base.dispose();
-  const rng = mulberry32(rngSeed);
-  const seed = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) {
-    seed[i * 4] = rng();
-    seed[i * 4 + 1] = rng();
-    seed[i * 4 + 2] = rng();
-    // w: [0, 0.5) = near layer, [0.5, 1) = far layer
-    const far = i % 3 === 0 ? 0.5 : 0;
-    seed[i * 4 + 3] = far + rng() * 0.4999;
-  }
-  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
-  geo.instanceCount = 0;
-  return geo;
-}
+const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : 0));
 
 function mulberry32(a) {
   return function () {
@@ -82,61 +44,96 @@ function mulberry32(a) {
   };
 }
 
-// GLSL hash for turbulence
-const HASH = `
-  float rnHash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
-`;
+// Soft round flake: white with a radial alpha falloff. Created once.
+function makeFlakeTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.9)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeGeometry(count) {
+  const base = new THREE.PlaneGeometry(1, 1);
+  const geo = new THREE.InstancedBufferGeometry().copy(base);
+  base.dispose();
+  const rng = mulberry32(9182);
+  const seed = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    seed[i * 4] = rng();
+    seed[i * 4 + 1] = rng();
+    seed[i * 4 + 2] = rng();
+    // w: layer + random fraction. Layers interleaved so a lower count keeps the mix.
+    seed[i * 4 + 3] = (i % 3) + rng() * 0.999;
+  }
+  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
+  geo.instanceCount = 0;
+  return geo;
+}
 
 export function createSnow(scene) {
   if (root) disposeSnow();
   root = new THREE.Group();
   root.name = 'snow';
 
-  flakeGeo = makeFlakeGeometry(MAX_FLAKES, 8421);
+  flakeGeo = makeGeometry(MAX_FLAKES);
+  flakeTex = makeFlakeTexture();
   flakeMat = new THREE.MeshBasicMaterial({
+    map: flakeTex,
     color: 0xffffff,
     transparent: true,
-    opacity: 0.6,
+    opacity: 0.8,
     depthWrite: false,
     fog: true,
   });
-  flakeMat.customProgramCacheKey = () => 'snow-flake-v1';
+  flakeMat.customProgramCacheKey = () => 'snow-flake-v3';
   flakeMat.onBeforeCompile = (shader) => {
-    for (const k of ['uTime', 'uFall', 'uSlantX', 'uSlantZ', 'uNearBox', 'uFarBox', 'uBoxH', 'uCameraTarget']) {
+    for (const k of ['uTime', 'uFall', 'uWindOff', 'uCamera', 'uBox', 'uBoxH']) {
       shader.uniforms[k] = U[k];
     }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aSeed;
-        uniform float uTime, uFall, uSlantX, uSlantZ;
-        uniform float uNearBox, uFarBox, uBoxH;
-        uniform vec3 uCameraTarget;
+        uniform float uTime, uFall, uBox, uBoxH;
+        uniform vec2 uWindOff;
+        uniform vec3 uCamera;
         varying float vFade;`)
       .replace('#include <begin_vertex>', `
-        float far = step(0.5, aSeed.w);
-        float r = fract(aSeed.w * 2.0);
-        float box = mix(uNearBox, uFarBox, far);
-        vec3 centre = mix(cameraPosition, uCameraTarget, far);
-        float yc = mix(max(cameraPosition.y, 0.5 * uBoxH), 0.5 * uBoxH, far);
-        // World-fixed lattice
-        vec2 xz = centre.xz + mod(aSeed.xz * box - centre.xz + 0.5 * box, box) - 0.5 * box;
-        float speed = uFall * (0.85 + 0.3 * r);
-        float y = yc + mod(aSeed.y * uBoxH - speed - yc + 0.5 * uBoxH, uBoxH) - 0.5 * uBoxH;
-        // Sideways wobble
-        xz += vec2(sin(y * 0.08 + r * 30.0 + uTime * 0.9), cos(y * 0.06 + r * 18.0 + uTime * 0.7)) * 0.15;
-        // Wind slant
-        xz += vec2(uSlantX, uSlantZ) * (y - yc);
+        float layer = floor(aSeed.w);
+        float r = fract(aSeed.w);
+        float size = layer < 0.5 ? 0.16 : (layer < 1.5 ? 0.11 : 0.075);
+        float speed = layer < 0.5 ? 1.42 : (layer < 1.5 ? 1.0 : 0.7);
+        float bright = layer < 0.5 ? 1.0 : (layer < 1.5 ? 0.85 : 0.7);
+        speed *= 0.9 + r * 0.35;
+        // world-fixed lattice wrapping around the camera ground position
+        vec2 centre = uCamera.xz;
+        vec2 xz = centre + mod(aSeed.xz * uBox - centre + uWindOff - 0.5 * uBox, uBox) - 0.5 * uBox;
+        float y = mod(aSeed.y * uBoxH - uFall * speed, uBoxH);
+        // two sine drifts of different frequency + per-flake phase
+        float ph = r * 6.2831;
+        xz += vec2(sin(uTime * 1.1 + ph + aSeed.x * 6.0), cos(uTime * 0.8 + ph + aSeed.y * 5.0)) * 0.35;
+        xz += vec2(sin(uTime * 2.6 + ph * 2.0), cos(uTime * 2.2 + ph * 1.7)) * 0.14;
         vec3 head = vec3(xz.x, y, xz.y);
-        // Face camera (billboard)
         vec3 V = cameraPosition - head;
         float dist = length(V);
-        vec3 side = cross(normalize(vec3(-uSlantX, 1.0, -uSlantZ)), V / max(dist, 0.001));
-        float sl = length(side);
-        side = sl > 0.001 ? side / sl : vec3(1.0, 0.0, 0.0);
-        float w = max(0.08, dist * 0.001);
-        float len = 0.3 * (0.7 + 0.6 * fract(r * 17.3));
-        vec3 transformed = head + normalize(vec3(-uSlantX, 1.0, -uSlantZ)) * (position.y * len) + side * (position.x * w);
-        vFade = smoothstep(200.0, 50.0, dist) * (0.6 + 0.4 * fract(r * 23.0));`);
+        // camera-facing billboard using the view matrix basis
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        float s = max(size, dist * 0.0011);
+        vec3 transformed = head + camRight * (position.x * s) + camUp * (position.y * s);
+        // fade near the ground, near the top, and near the box edges
+        float groundFade = smoothstep(0.0, 4.0, y);
+        float topFade = 1.0 - smoothstep(uBoxH - 24.0, uBoxH, y);
+        vec2 edge = abs(xz - centre) / (0.5 * uBox);
+        float edgeFade = 1.0 - smoothstep(0.8, 1.0, max(edge.x, edge.y));
+        vFade = groundFade * topFade * edgeFade * bright * smoothstep(0.5, 3.0, dist);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying float vFade;`)
@@ -149,17 +146,17 @@ export function createSnow(scene) {
   root.add(flakes);
 
   lastTime = null;
-  fallAccum = 0;
   clock = 0;
+  fall = 0;
+  windOff.x = 0;
+  windOff.z = 0;
   scene.add(root);
   return root;
 }
 
-const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
-
-export function updateSnow(cameraTarget, time) {
+export function updateSnow(cameraPos, time) {
   if (!root) return;
-  const snowfall = clamp(Number.isFinite(STATE.snowfall) ? STATE.snowfall : 0);
+  const snowfall = clamp(STATE.snowfall);
 
   let dt = 0;
   if (Number.isFinite(time)) {
@@ -168,109 +165,27 @@ export function updateSnow(cameraTarget, time) {
     if (!(dt > 0 && dt < 0.25)) dt = 0;
   }
 
-  const nFlakes = snowfall > 0.01 ? Math.min(MAX_FLAKES, Math.round(MAX_FLAKES * Math.pow(snowfall, 0.8))) : 0;
-  flakeGeo.instanceCount = nFlakes;
-  flakes.visible = nFlakes > 0;
+  const n = snowfall > 0.01 ? Math.min(MAX_FLAKES, Math.round(MAX_FLAKES * Math.pow(snowfall, 0.8))) : 0;
+  flakeGeo.instanceCount = n;
+  flakes.visible = n > 0;
+  if (n === 0) return;
 
-  if (nFlakes === 0) return;
+  // Fall distance wraps at the box height, so the vertical lattice is seamless.
+  fall = (fall + BASE_FALL * dt) % BOX_H;
+  clock = (clock + dt) % 100000;
 
-  // Accumulate fall distance so speed changes never pop
-  fallAccum = (fallAccum + FALL_SPEED * dt) % 100000;
-  clock = (clock + dt) % 4096;
-  U.uFall.value = fallAccum;
-  U.uTime.value = clock;
-
-  U.uCameraTarget.value.set(cameraTarget.x, 0, cameraTarget.z);
-
-  // Wind slant
-  const speed = Number.isFinite(STATE.windSpeed) ? Math.max(STATE.windSpeed, 0) : 0;
-  const gust = Number.isFinite(STATE.windGust) ? Math.max(STATE.windGust, speed) : speed;
-  const wind = Math.min(speed + (gust - speed) * 0.5 * (0.5 + 0.5 * Math.sin(clock * 0.9)), 1.5);
+  // Wind push accumulates and wraps at the horizontal box size.
+  const windSpeed = Number.isFinite(STATE.windSpeed) ? Math.max(STATE.windSpeed, 0) : 0;
   const dir = Number.isFinite(STATE.windDirection) ? STATE.windDirection : 0;
-  U.uSlantX.value = Math.sin(dir) * (wind * WIND_DRIFT) / FALL_SPEED;
-  U.uSlantZ.value = -Math.cos(dir) * (wind * WIND_DRIFT) / FALL_SPEED;
-}
+  const vx = Math.sin(dir) * windSpeed * 0.35;
+  const vz = -Math.cos(dir) * windSpeed * 0.35;
+  windOff.x = (windOff.x + vx * dt) % BOX;
+  windOff.z = (windOff.z + vz * dt) % BOX;
 
-// ---- Snow cover on surfaces ----
-// Cached materials (set by initSnowCover). Roads, sidewalks, roofs and facades are
-// handled by wet.js, so only these snow-only surfaces are cached here.
-let cached = {
-  treeFoliage: null,      // street tree foliage material (roughness only)
-  parkTreeLeafIM: null,   // park leaf tree InstancedMesh (material roughness)
-  parkTreeNeedleIM: null, // park conifer InstancedMesh (material roughness)
-  grass: null,
-};
-let snowReady = false;
-let lastSnowDepth = -1;
-
-// Per-surface snow blend factors (0 = no snow, 1 = fully white)
-const SNOW_BLEND = {
-  treeFoliage: 0.8,
-  grass: 0.9,
-};
-
-function applySnowCover(material, snowFactor, blend) {
-  if (!material) return;
-  if (!material.userData) material.userData = {};
-  if (!material.userData.drySnow) {
-    material.userData.drySnow = {
-      color: material.color ? material.color.clone() : new THREE.Color(0xffffff),
-      rough: Number.isFinite(material.roughness) ? material.roughness : 0.9,
-    };
-  }
-  const dry = material.userData.drySnow;
-  const k = snowFactor * blend;
-
-  // Rebuild from the stored dry look every call: lerping the current colour would
-  // whiten further on each update and could never melt back.
-  _c.copy(dry.color).lerp(SNOW_COVER, k);
-  material.color.copy(_c);
-  material.roughness = dry.rough + (SNOW_ROUGH - dry.rough) * k * 0.5;
-}
-
-export function initSnowCover(roadsGroup, buildingsGroup, treesGroup, parksGroup) {
-  // Roads, sidewalks, roofs and facades are owned by wet.js (wet + snow + ice in one
-  // place, from one stored dry look). Only cache the separate snow surfaces here.
-
-  // Street tree foliage material (roughness only; instance colours come from seasons.js)
-  if (treesGroup?.userData?.foliageIM) {
-    cached.treeFoliage = treesGroup.userData.foliageIM.material;
-  }
-
-  // Park foliage materials (roughness) and grass colour
-  if (parksGroup) {
-    parksGroup.traverse((o) => {
-      if (o.isInstancedMesh && o.material && o.material.name === 'leaf') {
-        cached.parkTreeLeafIM = o;
-      }
-      if (o.isInstancedMesh && o.material && o.material.name === 'needle') {
-        cached.parkTreeNeedleIM = o;
-      }
-      if (o.isMesh && o.material && o.material.name === 'grass') {
-        cached.grass = o.material;
-      }
-    });
-  }
-
-  lastSnowDepth = -1;
-  snowReady = true;
-}
-
-export function setSnowCover(depth) {
-  if (!snowReady) return;
-  const d = clamp(depth);
-  const snowFactor = smoothstep(0.03, 0.5, d); // same curve as wet.js
-  if (Math.abs(snowFactor - lastSnowDepth) < 0.005 && !(snowFactor === 0 || snowFactor === 1)) return;
-  lastSnowDepth = snowFactor;
-
-  // Park grass turns white; roads, sidewalks and roofs are handled by wet.js.
-  applySnowCover(cached.grass, snowFactor, SNOW_BLEND.grass);
-
-  // Foliage materials: roughness only. Their colours are rebuilt by seasons.js,
-  // which also applies the snow whitening.
-  if (cached.treeFoliage) applySnowCover(cached.treeFoliage, snowFactor, SNOW_BLEND.treeFoliage);
-  if (cached.parkTreeLeafIM) applySnowCover(cached.parkTreeLeafIM.material, snowFactor, SNOW_BLEND.treeFoliage);
-  if (cached.parkTreeNeedleIM) applySnowCover(cached.parkTreeNeedleIM.material, snowFactor, SNOW_BLEND.treeFoliage);
+  U.uFall.value = fall;
+  U.uTime.value = clock;
+  U.uWindOff.value.set(windOff.x, windOff.z);
+  U.uCamera.value.set(cameraPos.x, 0, cameraPos.z);
 }
 
 export function disposeSnow() {
@@ -278,8 +193,9 @@ export function disposeSnow() {
   if (root.parent) root.parent.remove(root);
   if (flakeGeo) flakeGeo.dispose();
   if (flakeMat) flakeMat.dispose();
-  root = flakes = flakeGeo = flakeMat = null;
+  if (flakeTex) flakeTex.dispose();
+  root = flakes = flakeGeo = flakeMat = flakeTex = null;
   lastTime = null;
-  fallAccum = 0;
   clock = 0;
+  fall = 0;
 }

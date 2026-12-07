@@ -612,6 +612,14 @@ export function createParks() {
     clearcoatNormalMap: waterNormal2, clearcoatNormalScale: new THREE.Vector2(0.15, 0.15),
     transparent: true, opacity: 0.92, envMapIntensity: 1.5,
   });
+  let pondFlow = 1; // pond ripple speed, slows to 0 as it freezes
+  // Translucent pond ice sheet (opacity driven by setIce).
+  const iceMat = new THREE.MeshPhysicalMaterial({
+    vertexColors: true, color: 0xdbe7ee, roughness: 0.55, metalness: 0,
+    transparent: true, opacity: 0, depthWrite: false,
+    clearcoat: 0.4, clearcoatRoughness: 0.4,
+  });
+  const pondIce = [];
 
   // ---- geometry
   const trunkGeo = trunkGeometry(0.09, true);
@@ -737,6 +745,14 @@ export function createParks() {
     water.position.set(pondX, POND_Y + 0.02, pondZ);
     water.receiveShadow = true;
     group.add(water);
+
+    // Translucent ice sheet just above the pond (setIce drives its opacity).
+    const ice = new THREE.Mesh(waterGeo, iceMat);
+    ice.scale.set(POND_W / 2, 1, POND_D / 2);
+    ice.position.set(pondX, POND_Y + 0.035, pondZ);
+    ice.visible = false;
+    group.add(ice);
+    pondIce.push(ice);
 
     // rocks, reeds, lily pads around/in the pond
     const ra = POND_W / 2 + POND_EDGE * 0.5, rb = POND_D / 2 + POND_EDGE * 0.5;
@@ -972,8 +988,8 @@ export function createParks() {
   // per-frame animation: parksGroup.userData.update(elapsedSeconds)
   group.userData.update = (t) => {
     windTime.value = t;
-    waterNormal.offset.set(t * 0.012, t * 0.007);
-    waterNormal2.offset.set(-t * 0.019, t * 0.011);
+    waterNormal.offset.set(t * 0.012 * pondFlow, t * 0.007 * pondFlow);
+    waterNormal2.offset.set(-t * 0.019 * pondFlow, t * 0.011 * pondFlow);
   };
 
   // Ice on the pond: whitens the water and raises its roughness. Rebuilt from the
@@ -985,7 +1001,11 @@ export function createParks() {
     const k = Math.max(0, Math.min(1, amount));
     waterMat.color.copy(POND_BASE).lerp(POND_ICE, k * 0.9);
     waterMat.roughness = POND_ROUGH + (0.35 - POND_ROUGH) * k;
+    iceMat.opacity = k * 0.82;
+    for (const m of pondIce) m.visible = k > 0.01;
+    pondFlow = 1 - 0.95 * k;
   };
+  group.userData.iceMat = iceMat;
 
   console.log('[parks]',
     'blocks:', centres.length,
