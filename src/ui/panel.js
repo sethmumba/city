@@ -61,8 +61,12 @@ export function createPanel({ state, setSpeed }) {
     timeEl.textContent = `Day ${state.day} — ${formatHour(state.hour)}`;
     seasonEl.textContent =
       state.season.charAt(0).toUpperCase() + state.season.slice(1);
-    weatherEl.textContent =
-      state.weather.charAt(0).toUpperCase() + state.weather.slice(1);
+        const lbl = state.snowfall > 0.2 ? 'Snow'
+      : (state.rain > 0.7 && state.windSpeed > 0.6) ? 'Storm'
+      : state.rain > 0.15 ? 'Rain'
+      : state.fogDensity > 0.5 ? 'Fog'
+      : state.cloudCover > 0.6 ? 'Cloudy' : 'Clear';
+    weatherEl.textContent = lbl;
     tempEl.textContent = Math.round(state.temperature) + '°C';
         // Only restyle the existing buttons. Never recreate them.
     const current = getSpeed();

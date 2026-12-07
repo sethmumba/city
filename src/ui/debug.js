@@ -1,8 +1,9 @@
 // Debug panel: appears only when ?debug is in the URL.
 // State sliders: a slider value stays until its "Auto" button is pressed.
 // Also shows FPS, draw calls and triangles each frame.
-export function createDebug({ state, renderer }) {
-  const debug = location.search.includes('debug');
+import { STATE } from '../state/index.js';
+
+export function createDebug({ state, renderer }) {  const debug = location.search.includes('debug');
   if (!debug) return null;
 
   const panel = document.createElement('div');

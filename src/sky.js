@@ -267,6 +267,9 @@ export function updateSky(state, hour, scene, horizonOverride) {
 
   TOP.setHex(l.skyTop);
   HORIZON.setHex(l.horizon);
+   const gloom = 1 - 0.5 * Math.min(1, STATE.cloudCover) * (0.6 + 0.4 * Math.min(1, STATE.rain));
+  TOP.multiplyScalar(gloom);
+  HORIZON.multiplyScalar(gloom);
   u.uTop.value.copy(TOP);
   u.uHorizon.value.copy(HORIZON);
 

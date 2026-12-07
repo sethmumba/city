@@ -12,7 +12,7 @@ const BOX_W = 300; // wide (x and z)
 const BOX_H = 300; // tall (y), tops out at the cloud baseconst FALL_SPEED = 25; // m/s at rain 1
 const BASE_LEN = 2.5; // metres at rain 1
 const MAX_LEN = 5; // metres at rain 1
-const STREAK_W = 0.12; // metres
+const STREAK_W = 0.04; // metres
 const FALL_SPEED = 25; // m/s at rain 1
 
 
