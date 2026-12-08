@@ -105,7 +105,7 @@ function patchAll(group, opts, filter) {
 }
 
 export function initSnowCover(groups = {}) {
-  const { ground, roads, buildings, trees, parks, streetlights, cars, shops, stalls } = groups;
+  const { ground, roads, buildings, trees, parks, streetlights, cars, parkedCars, shops, stalls } = groups;
 
   // Ground: opaque soil/stone/coping tops.
   patchAll(ground, { strength: 0.9 });
@@ -127,6 +127,7 @@ export function initSnowCover(groups = {}) {
   // Streetlight poles, vehicles, shop awnings, market stalls.
   patchAll(streetlights, { strength: 0.6 });
   patchAll(cars, { strength: 0.85 });
+  patchAll(parkedCars, { strength: 0.85 });
   patchAll(shops, { strength: 0.7 });
   patchAll(stalls, { strength: 0.8 });
 

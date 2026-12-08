@@ -25,6 +25,7 @@ import { buildGraph } from './traffic/graph.js';
 import { buildSignals } from './traffic/signals.js';
 import { createTrafficDebug } from './traffic/debug.js';
 import { createCars } from './traffic/cars.js';
+import { createParkedCars } from './traffic/parkedCars.js';
 import { CITY, COLOUR, lightingAt, smoothstep } from './config.js';
 import { STATE, SIM, MOTION, DELTA, advance, setSpeed } from './state/index.js';
 import { createPanel } from './ui/panel.js';
@@ -108,8 +109,15 @@ enableShadows(streetlights, { cast: false, receive: true });
 scene.add(streetlights);
 
 // ---- Cars (step 4b part 1) ----
-const cars = createCars();
+// Camera target drives the "pop out of sight" respawn distance.
+const cars = createCars({ cameraTarget: controls.target });
 scene.add(cars);
+
+// Static parked cars along the kerb (2026 pass). Independent of the moving pool.
+const parkedCars = createParkedCars();
+scene.add(parkedCars);
+// Let the moving fleet verify in its own stats loop that it never touches a parked car.
+cars.userData.setParkedQuery(parkedCars.userData.nearestDistance);
 
 // ---- Lane graph + traffic signals (step 4a) ----
 const centres = [];
@@ -157,10 +165,10 @@ const stalls = createMarketStalls();
 scene.add(stalls);
 
 // Snow cover: ONE shared shader patch over every surface material.
-initSnowCover({ ground, roads, buildings, trees, parks, streetlights, cars, shops, stalls });
+initSnowCover({ ground, roads, buildings, trees, parks, streetlights, cars, parkedCars, shops, stalls });
 
 // ---- People (step 4c) ----
-const people = createPeople();
+const people = createPeople({ signals });
 scene.add(people);
 
 // Fog colour matches the horizon colour at every hour; set initially for noon.
@@ -177,6 +185,8 @@ document.body.appendChild(panel);
 const debug = createDebug({ state: STATE, renderer });
 if (debug) {
   document.body.appendChild(debug.panel);
+  // ?debug also exposes the world handles for automated checks (tools/check.cjs).
+  window.__city = { STATE, cars, parkedCars, people, signals, renderer, graph, scene };
 }
 
 document.body.appendChild(renderer.domElement);
@@ -279,6 +289,7 @@ function animate() {
 
   lightning.update();
   if (cars.userData.update) cars.userData.update(DELTA.motion);
+  if (parkedCars.userData.update) parkedCars.userData.update();
   if (people.userData.update) people.userData.update(DELTA.motion);
   renderer.render(scene, camera);
 }

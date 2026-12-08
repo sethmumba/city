@@ -39,17 +39,35 @@ const ARCH = 0x08080a;
 
 // l = length, w = width, h = height, headY/tailY = lamp heights, lamp sizes are half extents
 const SIZES = {
-  car:       { w: 1.80, l: 4.40, h: 1.46, headY: 0.68, tailY: 0.80, head: [0.17, 0.045, 0.05], tail: [0.17, 0.045, 0.05] },
+  car:       { w: 1.95, l: 4.80, h: 1.58, headY: 0.71, tailY: 0.84, head: [0.17, 0.045, 0.05], tail: [0.17, 0.045, 0.05] },
   hatch:     { w: 1.76, l: 3.95, h: 1.50, headY: 0.66, tailY: 0.86, head: [0.16, 0.045, 0.05], tail: [0.10, 0.10, 0.05] },
   suv:       { w: 1.90, l: 4.70, h: 1.78, headY: 0.86, tailY: 1.02, head: [0.17, 0.06, 0.05], tail: [0.08, 0.16, 0.05] },
   pickup:    { w: 1.95, l: 5.30, h: 1.80, headY: 0.92, tailY: 0.98, head: [0.18, 0.06, 0.05], tail: [0.08, 0.14, 0.05] },
   sport:     { w: 1.85, l: 4.30, h: 1.24, headY: 0.54, tailY: 0.72, head: [0.20, 0.035, 0.05], tail: [0.24, 0.035, 0.05] },
   taxi:      { w: 1.80, l: 4.50, h: 1.58, headY: 0.68, tailY: 0.80, head: [0.17, 0.045, 0.05], tail: [0.17, 0.045, 0.05] },
   police:    { w: 1.88, l: 4.90, h: 1.52, headY: 0.72, tailY: 0.86, head: [0.17, 0.05, 0.05], tail: [0.17, 0.05, 0.05] },
-  van:       { w: 2.00, l: 5.20, h: 2.10, headY: 0.82, tailY: 1.10, head: [0.15, 0.08, 0.05], tail: [0.07, 0.20, 0.05] },
+  van:       { w: 2.05, l: 5.60, h: 2.20, headY: 0.86, tailY: 1.15, head: [0.15, 0.08, 0.05], tail: [0.07, 0.20, 0.05] },
   ambulance: { w: 2.10, l: 5.90, h: 2.75, headY: 0.96, tailY: 1.25, head: [0.15, 0.09, 0.05], tail: [0.07, 0.24, 0.05] },
-  bus:       { w: 2.55, l: 11.5, h: 3.15, headY: 0.92, tailY: 1.05, head: [0.16, 0.10, 0.05], tail: [0.08, 0.14, 0.05] },
+  bus:       { w: 1.92, l: 11.00, h: 3.06, headY: 0.90, tailY: 1.03, head: [0.16, 0.10, 0.05], tail: [0.08, 0.14, 0.05] },
 };
+
+// Bigger real-world footprints for the three traffic types (2026 traffic pass):
+// car ~4.8 x 1.95 m, van 5.6 m long, bus 11 m long. SIZES keeps its proportions
+// and the built GEOMETRY is scaled once (never instance scale), so wheels, glass,
+// arches and lamps grow with the body. Wheels are cylinders lying on X, so a
+// wheel's ground radius and its footprint follow SZ.
+const GEO_SCALE = {
+  car: { sx: 1.95 / 1.80, sy: 4.80 / 4.40, sz: 4.80 / 4.40 },
+  van: { sx: 2.05 / 2.00, sy: 5.60 / 5.20, sz: 5.60 / 5.20 },
+  bus: { sx: 1.0, sy: 11.00 / 11.50, sz: 11.00 / 11.50 },
+};
+const scaleOf = (type) => GEO_SCALE[type] || { sx: 1, sy: 1, sz: 1 };
+function scaleGeo(g, type) {
+  const s = scaleOf(type);
+  g.scale(s.sx, s.sy, s.sz);
+  g.computeBoundingSphere();
+  return g;
+}
 
 export const VEHICLE_TYPES = Object.keys(SIZES);
 // relative frequency in traffic (cars.js can use pickVehicleType)
@@ -728,7 +746,7 @@ function lamp(sx, sy, sz, x, y, z, color, phase) {
 const mergeLamps = (geos) => mergeGeometries(geos);
 
 // ---------------------------------------------------------------- exports
-export const bodyGeo = (type) => build(type).body.clone();
+export const bodyGeo = (type) => scaleGeo(build(type).body.clone(), type);
 export const carGeo = () => bodyGeo('car');
 export const hatchGeo = () => bodyGeo('hatch');
 export const suvGeo = () => bodyGeo('suv');
@@ -742,7 +760,7 @@ export const busGeo = () => bodyGeo('bus');
 
 export function emergencyLightGeo(type) {
   const e = build(type).emergency;
-  return e ? e.clone() : null;
+  return e ? scaleGeo(e.clone(), type) : null;
 }
 
 // ---------------------------------------------------------------- headlights / taillights
@@ -760,12 +778,14 @@ function lampPair(half, x, y, z) {
 
 export function headlightGeo(type) {
   const { w, l, headY, head } = SIZES[type];
-  return lampPair(head, w / 2 - 0.30, headY, l / 2 - 0.05);
+  const s = scaleOf(type);
+  // Same GEO_SCALE as the body, so lamps stay on the grown nose/tail.
+  return scaleGeo(lampPair(head, w / 2 - 0.30, headY, l / 2 - 0.05), type);
 }
 
 export function taillightGeo(type) {
   const { w, l, tailY, tail } = SIZES[type];
-  return lampPair(tail, w / 2 - 0.30, tailY, -l / 2 + 0.05);
+  return scaleGeo(lampPair(tail, w / 2 - 0.30, tailY, -l / 2 + 0.05), type);
 }
 
 export function sizeOf(type) { return SIZES[type]; }

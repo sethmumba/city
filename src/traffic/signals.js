@@ -71,6 +71,16 @@ export function buildSignals(intersections) {
     return phaseAt(cycleTime(i));
   }
 
+  // Seconds until this axis next turns green (0 if it is green now). People use
+  // this to cross only when at least 6 s of red remain for the crossed road.
+  function timeToGreen(i, axis) {
+    if (i < 0 || offsets[i] === undefined) return CYCLE;
+    const c = cycleTime(i);
+    const start = axis === 'ns' ? 0 : NS_GREEN + NS_AMBER + ALL_RED_A;
+    if (c >= start && c < start + NS_GREEN) return 0;
+    return ((start - c) % CYCLE + CYCLE) % CYCLE;
+  }
+
   // Drive the streetlight group's setSignals hook with the current combined
   // phase ('ns-green', 'ew-green', ...). The hook sets both axes at once.
   function apply(streetlights, intersectionIndexKey) {
@@ -79,5 +89,5 @@ export function buildSignals(intersections) {
     streetlights.userData.setSignals(phase(intersectionIndexKey));
   }
 
-  return { offsets, getSignal, signalAt, phase, signalFor, cycle: CYCLE, apply };
+  return { offsets, getSignal, signalAt, phase, signalFor, timeToGreen, cycle: CYCLE, apply };
 }

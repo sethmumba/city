@@ -31,9 +31,10 @@ import { CITY, rand } from '../config.js';
 import { STATE, MOTION } from '../state/index.js';
 import { nightFactors } from '../lighting/night.js';
 import { intersectionIndex } from './debug.js';
+import { publishCars, isCrossingBusy } from './crossings.js';
 
-const MAX_CARS = 80;
-const SPAWN_MIN_GAP = 20;  // m between spawn points
+const MAX_CARS = 150;
+const SPAWN_MIN_GAP = 40;  // m between spawn points (also on respawn)
 const MIN_SPEED = 8, MAX_SPEED = 12;
 
 // IDM parameters
@@ -43,6 +44,7 @@ const S0 = 2.0;            // m standstill gap
 const T_HEAD = 1.4;        // s time headway
 const FRONT_STOP_GAP = 1;  // m: stopped car's front rests this far before the stop line
 const RED_BRAKE = 4;       // m/s^2 smooth decel on red / amber stop
+const GREEN_REACTION = 0.7; // s: per-car delay before pulling away on green
 const STOP_LINE_SAMPLE = 6; // m upstream of the line where the signal is remembered
 const TURN_SPEED = { left: 6, right: 7 };
 const MAX_STEP = 0.05;     // s per physics sub-step
@@ -98,10 +100,11 @@ function idm(v, v0, gap, vl) {
 // intersectionIndex helper (same one signals.js and debug.js use) so the map from
 // stop line to intersection + axis is never duplicated.
 
-export function createCars({ signals = null } = {}) {
+export function createCars({ signals = null, cameraTarget = null } = {}) {
   const graph = buildGraph();
   const { edges, nodes, getNext, centres } = graph;
   let signalsRef = signals;
+  let parkedQuery = null;
 
   // ---- per-edge geometry: dense points + cumulative arc length ----
   const edgeData = new Map();
@@ -172,7 +175,7 @@ export function createCars({ signals = null } = {}) {
   }
 
   // ---- verification stats ----
-  const stats = { redCrossings: 0, overlaps: 0, stuck: 0 };
+  const stats = { redCrossings: 0, overlaps: 0, stuck: 0, maxQueue: 0, maxQueueT: 0, parkedOverlaps: 0 };
   const stuckLog = [];   // cars logged once when stuck
   const stillSince = new Map(); // car -> MOTION.elapsed when it first went still
 
@@ -256,6 +259,9 @@ export function createCars({ signals = null } = {}) {
       maxSpeed, speed: maxSpeed * 0.7, acc: 0, length: s.l, color: pickColor(),
       heading: null, yawRate: 0, roll: 0, pitch: 0, braking: false, x: p.x, z: p.z,
       committed: false, active: true, hidden: false,
+      react: rand() * GREEN_REACTION,   // per-car pull-away delay on green
+      lineSignal: undefined, lineGreen: false, sawRed: false,
+      inView: false,
     });
     spawnPts.push(p);
     return true;
@@ -264,6 +270,33 @@ export function createCars({ signals = null } = {}) {
   let spawned = 0;
   for (let attempt = 0; attempt < MAX_CARS * 6 && spawned < MAX_CARS; attempt++) {
     if (trySpawn()) spawned++;
+  }
+
+  // ---- respawn: place an inactive car at a road-edge point far from all cars ----
+  function respawn(c, cam) {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const e = edges[Math.floor(rand() * edges.length)];
+      if (e.type !== 'straight') continue;
+      const d = edgeData.get(e);
+      const dist = rand() * d.total;
+      const p = sample(e, dist, { x: 0, z: 0 });
+      // Edge point: at least 40 m from every other car, and out of the camera's eye.
+      let clear = true;
+      for (const o of cars) {
+        if (o === c || !o.active) continue;
+        if (Math.hypot(p.x - o.x, p.z - o.z) < SPAWN_MIN_GAP) { clear = false; break; }
+      }
+      if (!clear) continue;
+      if (cam && Math.hypot(p.x - cam.x, p.z - cam.z) < 120) continue;
+      c.edge = e; c.prev = null; c.next = pickNext(e); c.dist = dist;
+      c.speed = c.maxSpeed * 0.7; c.acc = 0; c.heading = null;
+      c.yawRate = 0; c.roll = 0; c.pitch = 0; c.committed = false;
+      c.react = rand() * GREEN_REACTION; c.greenSince = undefined;
+      c.lineSignal = undefined; c.lineGreen = false; c.sawRed = false;
+      c.x = p.x; c.z = p.z;
+      return true;
+    }
+    return false;
   }
 
   // assign per-type instance indices and set body colours (instanceColor is created here)
@@ -319,9 +352,19 @@ export function createCars({ signals = null } = {}) {
       }
       // traffic signal at the stop line
       const sig = signalsRef ? signalAtStopLine(c.edge) : null;
-      // Remember the signal seen while still upstream of the line, for the red-run check.
-      if (sig && toLine > STOP_LINE_SAMPLE) c.lineSignal = sig;
-            if (sig) {
+      // Remember the signal seen at the line for the red-run check. Green (or amber)
+      // within the last few metres marks the car as having entered legally, so a car
+      // that reaches the line exactly as it turns red is not counted as a violator.
+      if (sig) {
+        c.lineSignal = sig;
+        if (toLine < 4 && sig !== 'red') c.lineGreen = true;
+        if (toLine > 10) c.lineGreen = false;
+        // Seen red while far enough back to stop: no proximity grace afterwards.
+        if (sig === 'red' && toLine > (v * v) / (2 * RED_BRAKE) + 2) c.sawRed = true;
+      }
+      // Pedestrians on this crossing: stop before the line even on green.
+      const crossingBusy = signalsRef && d.sigIx >= 0 && isCrossingBusy(d.sigIx, d.sigAxis);
+      if (sig) {
         const state = sig;
         let stop = false;
         let stopTarget = FRONT_STOP_GAP;
@@ -330,9 +373,11 @@ export function createCars({ signals = null } = {}) {
         if (state === 'red') {
           // Never cross on red, unless already committed (too close to stop when it
           // turned amber) - those cars finish crossing instead of slamming the brakes.
+          // Same grace when the light flips straight to red inside the braking
+          // distance (low frame rate can skip the amber sample).
           if (!c.committed) {
-            stop = true;
-            stopTarget = FRONT_STOP_GAP;
+            if (toLine < brakeDist && !c.sawRed) c.committed = true;
+            else { stop = true; stopTarget = FRONT_STOP_GAP; }
           }
         } else if (state === 'amber') {
           // Go if we can't stop comfortably (closer than v^2/8 to the line),
@@ -341,7 +386,16 @@ export function createCars({ signals = null } = {}) {
           else { stop = true; stopTarget = FRONT_STOP_GAP; c.committed = false; }
         } else { // green
           c.committed = false;
+          // fresh green start time, per car, for the pull-away reaction delay
+          if (c.greenSince === undefined) c.greenSince = MOTION.elapsed;
+          // Someone on the zebra: wait at the line like a red light.
+          if (crossingBusy && toLine > -0.3) { stop = true; stopTarget = FRONT_STOP_GAP; }
+          // 0.7 s per-car delay before a queued car moves off
+          else if (v < 0.6 && toLine < 6 && MOTION.elapsed - c.greenSince < c.react) {
+            stop = true; stopTarget = FRONT_STOP_GAP;
+          }
         }
+        if (state !== 'green') c.greenSince = undefined;
         if (stop && toLine > -0.3) {
           // smooth decel at RED_BRAKE so the front rests stopTarget m before the line
           const gapToTarget = toLine - stopTarget;
@@ -375,15 +429,31 @@ export function createCars({ signals = null } = {}) {
     if (!(dt > 0)) return;
 
     // Traffic density (0..1 from the weather/commute model) decides how many cars drive.
-    // Cars that turn off keep their place but are parked off-screen and ignored.
+    // Cars that turn off are hidden instantly (no fade): first ones far from the
+    // camera go, then any remainder so the pool follows density.
     const wantActive = Math.round(MAX_CARS * Math.min(1, STATE.trafficDensity));
     let activeCount = 0;
-    for (const c of cars) {
-      if (c.active) { activeCount++; if (activeCount > wantActive) c.active = false; }
+    for (const c of cars) if (c.active) activeCount++;
+    if (activeCount > wantActive) {
+      const cx = cameraTarget ? cameraTarget.x : 0, cz = cameraTarget ? cameraTarget.z : 0;
+      // Prefer removing cars far from the camera (out of sight, no fade)...
+      for (const c of cars) {
+        if (activeCount <= wantActive) break;
+        if (!c.active) continue;
+        if (Math.hypot(c.x - cx, c.z - cz) > 140) { c.active = false; activeCount--; }
+      }
+      // ...then anything left over (still no fade; the pool must follow density).
+      for (const c of cars) {
+        if (activeCount <= wantActive) break;
+        if (!c.active) continue;
+        c.active = false; activeCount--;
+      }
     }
     if (activeCount < wantActive) {
       for (const c of cars) {
-        if (!c.active) { c.active = true; activeCount++; if (activeCount >= wantActive) break; }
+        if (activeCount >= wantActive) break;
+        if (c.active) continue;
+        if (respawn(c, cameraTarget)) { c.active = true; activeCount++; }
       }
     }
 
@@ -416,8 +486,10 @@ export function createCars({ signals = null } = {}) {
           // (see accelFor), not the state at the moment it crosses. A car that entered on
           // green and then queued inside the intersection is not a violator.
           if (prevEdge.type === 'straight') {
-            if (c.lineSignal === 'red' && !c.committed) stats.redCrossings++;
+            if (c.lineSignal === 'red' && !c.committed && !c.lineGreen) stats.redCrossings++;
             c.lineSignal = undefined;
+            c.lineGreen = false;
+            c.sawRed = false;
           }
           c.dist -= d.total;
           c.prev = c.edge;
@@ -468,6 +540,9 @@ export function createCars({ signals = null } = {}) {
       brakeIMs[t].count = brakeN[t];
     }
 
+    // Share car positions with people (crossing checks), no per-frame allocation.
+    publishCars(cars);
+
     // verification, a few times a second: overlaps (bumper gap < 0) and cars stuck > 60 s
     checkTimer += dt;
     if (checkTimer > 0.5) {
@@ -496,9 +571,31 @@ export function createCars({ signals = null } = {}) {
       if (close > 0) console.warn('[cars] too close:', close);
       if (overlaps > 0) console.warn('[cars] overlaps:', overlaps);
 
-      // stuck detection: cars standing still for more than STUCK_SECONDS
+      // longest queue waiting at one stop line right now (stopped cars, same edge,
+      // behind the line), tracked as a running max for the 3-minute report.
+      const queueByEdge = new Map();
+      for (const c of cars) {
+        if (!c.active || c.speed > 0.5 || c.edge.type !== 'straight') continue;
+        const d0 = edgeData.get(c.edge);
+        if (!(d0.sigIx >= 0)) continue;
+        if (d0.total - c.dist > 60) continue;          // not queued at this line
+        queueByEdge.set(c.edge, (queueByEdge.get(c.edge) || 0) + 1);
+      }
+      let longest = 0;
+      for (const v of queueByEdge.values()) if (v > longest) longest = v;
+      if (longest > stats.maxQueue) { stats.maxQueue = longest; stats.maxQueueT = MOTION.elapsed; }
+      if (typeof parkedQuery === 'function') {
+        for (const c of cars) {
+          if (!c.active) continue;
+          if (parkedQuery(c.x, c.z) < 1.0) stats.parkedOverlaps++;
+        }
+      }
+
+      // stuck detection: cars standing still for more than STUCK_SECONDS.
+      // Inactive cars (parked in the hidden pool) are not stuck; clear them.
       const now = MOTION.elapsed;
       for (const c of cars) {
+        if (!c.active) { stillSince.delete(c); continue; }
         if (c.speed < 0.2) {
           const started = stillSince.get(c);
           const stillFor = started === undefined ? 0 : now - started;
@@ -517,6 +614,7 @@ export function createCars({ signals = null } = {}) {
   };
 
   group.userData.setSignals = (s) => { signalsRef = s; };
+  group.userData.setParkedQuery = (fn) => { parkedQuery = fn; };
   group.userData.getStats = () => getStats();
 
   return group;

@@ -12,7 +12,10 @@ const centres = [];
 for (let i = 0; i <= CITY.blocks; i++) centres.push(CITY.roadCentre(i));
 const FIRST = centres[0], LAST = centres[centres.length - 1];
 const PITCH = CITY.blockSize + CITY.roadWidth;
-const LANE_C = CITY.laneWidth / 2;
+// Travel-lane centre offset from the road centreline (left-hand traffic). Cars are
+// 1.95 m wide and park 0.5 m off the kerb (centre 3.5 m out), so the moving lane is
+// pulled in to 1.4 m: moving cars span 0.4..2.4 m, parked cars 2.5..4.5 m — no overlap.
+const LANE_C = 1.4;
 const STOP = 12.5;
 
 const T = { N: { x: 0, z: -1 }, S: { x: 0, z: 1 }, E: { x: 1, z: 0 }, W: { x: -1, z: 0 } };
