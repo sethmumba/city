@@ -319,5 +319,11 @@ export function createMarketStalls() {
   group.userData.setPackedUp(0);
 
   console.log('[marketStalls] placed:', stalls.length, '| rejected:', rejected, '| draw calls:', group.children.length);
+  // Camera-guard footprints: [centreX, centreZ, halfSize, topY]. Front faces a road.
+  const _p = new THREE.Vector3();
+  group.userData.footprints = stalls.map((s) => {
+    _p.setFromMatrixPosition(s.base);
+    return [_p.x, _p.z, Math.max(W, D) / 2, Y + HB];
+  });
   return group;
 }

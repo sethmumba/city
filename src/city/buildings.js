@@ -831,7 +831,7 @@ export function createBuildings() {
             shade: 0.9 + lrng() * 0.14,
             warm: trng() - 0.5,
           });
-          footprints.push({ cx, cz, bx: cx + gx, bz: cz + gz, s });
+          footprints.push({ cx, cz, bx: cx + gx, bz: cz + gz, s, h });
         }
       }
     }
@@ -954,6 +954,8 @@ export function createBuildings() {
   };
 
   const report = verify(footprints);
+  // Footprints for cameraGuard.js: [centreX, centreZ, halfSize, height]. No visuals.
+  group.userData.footprints = footprints.map((f) => [f.bx, f.bz, f.s / 2, f.h]);
   console.log('[buildings]', report, '| draw calls (meshes):', group.children.length,
     '| triangles:', Math.round(totalTriangles));
 

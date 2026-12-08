@@ -39,6 +39,7 @@ import { createLightning } from './weather/lightning.js';
 import { applySeasonToTrees, cacheParkGrass, applySeasonToGrass, getSeasonSunMultiplier, applySeasonToParkTrees } from './weather/seasons.js';
 import { createSnow, updateSnow } from './weather/snow.js';
 import { initSnowCover, setSnowCover } from './weather/snow-cover.js';
+import { createCameraGuard } from './scene/cameraGuard.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -164,6 +165,12 @@ scene.add(shops);
 const stalls = createMarketStalls();
 scene.add(stalls);
 
+// Camera collision guard (step 1): buildings + stalls block zooming into walls.
+const cameraGuard = createCameraGuard([
+  ...(buildings.userData.footprints || []),
+  ...(stalls.userData.footprints || []),
+]);
+
 // Snow cover: ONE shared shader patch over every surface material.
 initSnowCover({ ground, roads, buildings, trees, parks, streetlights, cars, parkedCars, shops, stalls });
 
@@ -186,7 +193,7 @@ const debug = createDebug({ state: STATE, renderer });
 if (debug) {
   document.body.appendChild(debug.panel);
   // ?debug also exposes the world handles for automated checks (tools/check.cjs).
-  window.__city = { STATE, cars, parkedCars, people, signals, renderer, graph, scene };
+  window.__city = { STATE, cars, parkedCars, people, signals, renderer, graph, scene, camera, controls, cameraGuard, buildings };
 }
 
 document.body.appendChild(renderer.domElement);
@@ -269,6 +276,7 @@ function animate() {
   if (trafficDebug) trafficDebug.update(signals);
 
   controls.update();
+  cameraGuard.update(camera, controls);
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
   if (ground.userData.setIce) ground.userData.setIce(STATE.ice);

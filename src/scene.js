@@ -59,10 +59,10 @@ export function createControls(camera, dom) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
 
-  controls.minDistance = 6;
+  controls.minDistance = 5;
   controls.maxDistance = 1500;
   controls.minPolarAngle = 0;
-  controls.maxPolarAngle = Math.PI / 2 - 0.02;   // never below the ground plane
+  controls.maxPolarAngle = 1.45;                 // never below the ground plane
 
   controls.screenSpacePanning = false;           // pan along the ground, not the screen
   controls.zoomToCursor = true;
