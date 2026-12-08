@@ -22,6 +22,7 @@ import { createPeople } from './agents/people.js';
 import { createCustomers } from './agents/customers.js';
 import { updateWeather } from './weather/weather.js';
 import { nightFactors } from './lighting/night.js';
+import { createNightGlow } from './lighting/nightGlow.js';
 import { buildGraph } from './traffic/graph.js';
 import { buildSignals } from './traffic/signals.js';
 import { createTrafficDebug } from './traffic/debug.js';
@@ -166,6 +167,10 @@ scene.add(shops);
 
 const stalls = createMarketStalls();
 scene.add(stalls);
+
+// Fake night light (step 4): headlight wedges, streetlight pools, shop glow.
+const nightGlow = createNightGlow({ cars, streetlights, shops });
+scene.add(nightGlow);
 
 // Camera collision guard (step 1): buildings + stalls block zooming into walls.
 const cameraGuard = createCameraGuard([
@@ -314,6 +319,8 @@ function animate() {
   if (parkedCars.userData.update) parkedCars.userData.update();
   if (people.userData.update) people.userData.update(DELTA.motion);
   if (customers.userData.update) customers.userData.update(DELTA.motion);
+  // Fake night light follows the lamp factor and the cars' fresh headings.
+  nightGlow.userData.update(nightOut.lampFactor, camera);
   renderer.render(scene, camera);
 }
 

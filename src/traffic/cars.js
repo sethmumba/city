@@ -214,8 +214,8 @@ export function createCars({ signals = null, cameraTarget = null } = {}) {
 
   for (const t of TYPES) {
     bodyMats[t] = createBodyMaterial();   // instance colour tints only the paint
-    headMats[t] = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e8, emissiveIntensity: 0, roughness: 0.1, metalness: 0 });
-    tailMats[t] = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.1, metalness: 0 });
+    headMats[t] = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e8, emissiveIntensity: 0, roughness: 0.1, metalness: 0, toneMapped: false });
+    tailMats[t] = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.1, metalness: 0, toneMapped: false });
     brakeMats[t] = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xff2a1a, emissiveIntensity: 4, roughness: 0.1, metalness: 0 });
     bodyIMs[t] = new THREE.InstancedMesh(geos[t], bodyMats[t], MAX_CARS);
     headIMs[t] = new THREE.InstancedMesh(headGeos[t], headMats[t], MAX_CARS);
@@ -423,8 +423,8 @@ export function createCars({ signals = null, cameraTarget = null } = {}) {
     nightFactors(STATE.hour, nightOut);
     const lamp = nightOut.lampFactor;
     for (const t of TYPES) {
-      headMats[t].emissiveIntensity = lamp * 3;
-      tailMats[t].emissiveIntensity = lamp * 1.2;
+      headMats[t].emissiveIntensity = lamp * 12;
+      tailMats[t].emissiveIntensity = lamp * 3;
     }
     if (!(dt > 0)) return;
 
@@ -616,6 +616,8 @@ export function createCars({ signals = null, cameraTarget = null } = {}) {
   group.userData.setSignals = (s) => { signalsRef = s; };
   group.userData.setParkedQuery = (fn) => { parkedQuery = fn; };
   group.userData.getStats = () => getStats();
+  // Read-only list for lighting/nightGlow.js (positions, heading, braking flag).
+  group.userData.cars = cars;
 
   return group;
 }

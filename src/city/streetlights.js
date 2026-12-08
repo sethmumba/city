@@ -143,7 +143,7 @@ const lampHeadGeo = new THREE.CircleGeometry(0.075, 12)
   .translate(LAMP_X, 6.234, 0);
 const lampHeadMat = new THREE.MeshStandardMaterial({
   color: 0xffffff, emissive: 0xfff1c9, emissiveIntensity: 0,
-  roughness: 0.1, metalness: 0,
+  roughness: 0.1, metalness: 0, toneMapped: false,
 });
 
 // Soft ground glow under every lamp (not under the pole): additive, no depth write,
@@ -376,11 +376,17 @@ export function createStreetlights() {
 
   streetlightCount = slMatrices.length;
   trafficLightCount = tlNS.length + tlEW.length;
+  // Read-only positions for lighting/nightGlow.js (lamp heads and traffic lights).
+  group.userData.lampMatrices = slMatrices;
+  group.userData.trafficPoints = tlPoints;
+  group.userData.lampHeadLocal = [LAMP_X, 6.238, 0];
+  // Current lens code per traffic light (0 red, 1 amber, 2 green, 3 off), for nightGlow.js.
+  group.userData.signalCodes = () => lastState;
 
   // ---- Optional hooks ----
   group.userData.setNight = (t) => {
     lampLensMat.emissiveIntensity = t * 3;
-    lampHeadMat.emissiveIntensity = t * 6;
+    lampHeadMat.emissiveIntensity = t * 12;
     glowMat.opacity = t;
   };
 
