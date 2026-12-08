@@ -40,6 +40,7 @@ import { applySeasonToTrees, cacheParkGrass, applySeasonToGrass, getSeasonSunMul
 import { createSnow, updateSnow } from './weather/snow.js';
 import { initSnowCover, setSnowCover } from './weather/snow-cover.js';
 import { createCameraGuard } from './scene/cameraGuard.js';
+import { createIdleCamera } from './scene/idleCamera.js';
 
 const scene = createScene();
 const camera = createCamera();
@@ -182,18 +183,25 @@ scene.add(people);
 scene.fog = new THREE.Fog(COLOUR.fog, 1200, 2400);
 
 // ---- UI panel ----
+const autoCamera = { enabled: true };
 const { panel, update: updatePanel } = createPanel({
   state: STATE,
   setSpeed,
+  autoCamera,
 });
 document.body.appendChild(panel);
+
+// Idle camera (step 2): gated by the "Auto camera" checkbox.
+const idleCamera = createIdleCamera(camera, controls, renderer.domElement, {
+  enabled: () => autoCamera.enabled,
+});
 
 // ---- Debug panel (?debug in URL) ----
 const debug = createDebug({ state: STATE, renderer });
 if (debug) {
   document.body.appendChild(debug.panel);
   // ?debug also exposes the world handles for automated checks (tools/check.cjs).
-  window.__city = { STATE, cars, parkedCars, people, signals, renderer, graph, scene, camera, controls, cameraGuard, buildings };
+  window.__city = { STATE, SIM, MOTION, DELTA, cars, parkedCars, people, signals, renderer, graph, scene, camera, controls, cameraGuard, idleCamera, autoCamera, buildings, updatePanel };
 }
 
 document.body.appendChild(renderer.domElement);
@@ -276,7 +284,8 @@ function animate() {
   if (trafficDebug) trafficDebug.update(signals);
 
   controls.update();
-  cameraGuard.update(camera, controls);
+  idleCamera.update();          // after controls.update so user input wins
+  cameraGuard.update(camera, controls);   // and the guard runs last of all
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
   if (ground.userData.setIce) ground.userData.setIce(STATE.ice);

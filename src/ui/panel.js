@@ -2,7 +2,7 @@
 // Reads STATE only; never writes it. main.js creates it and appends it.
 // Panels are draggable without moving the camera (pointerdown stopPropagation).
 import { SIM } from '../state/index.js';
-export function createPanel({ state, setSpeed }) {
+export function createPanel({ state, setSpeed, autoCamera }) {
   const panel = document.createElement('div');
   panel.style.cssText =
     'position:fixed; top:10px; left:10px; z-index:10; ' +
@@ -17,6 +17,9 @@ export function createPanel({ state, setSpeed }) {
     <div id="panel-temp" style="margin:2px 0; pointer-events:auto;">14°C</div>
     <div style="margin-top:6px; font-size:11px; pointer-events:auto;">Speed</div>
     <div id="panel-speed" style="pointer-events:auto;"></div>
+    <label style="display:block; margin-top:6px; font-size:11px; pointer-events:auto; cursor:pointer;">
+      <input id="panel-auto-cam" type="checkbox" checked style="vertical-align:middle;"> Auto camera
+    </label>
   `;
 
   const timeEl = panel.querySelector('#panel-time');
@@ -85,6 +88,13 @@ export function createPanel({ state, setSpeed }) {
   // Dragging the panel must not move the camera behind it.
   panel.addEventListener('pointerdown', (e) => e.stopPropagation());
   panel.addEventListener('wheel', (e) => e.stopPropagation());
+
+  // "Auto camera" checkbox (idle camera, step 2). Default on.
+  const autoEl = panel.querySelector('#panel-auto-cam');
+  if (autoEl && autoCamera) {
+    autoEl.checked = autoCamera.enabled !== false;
+    autoEl.addEventListener('change', () => { autoCamera.enabled = autoEl.checked; });
+  }
 
   return { panel, update };
 }
