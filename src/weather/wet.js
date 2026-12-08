@@ -74,7 +74,8 @@ export function initWetness(roadsGroup, buildingsGroup) {
 function apply(s, wet, snow, ice) {
   const m = s.mat;
   const k = snow * s.snow;       // snow cover on this surface
-  const iceK = ice * s.ice;
+  // Roads and sidewalks only turn icy above 0.3, then ramp in.
+  const iceK = smoothstep(0.3, 1, ice) * s.ice;
   // Darkening comes on fast: a damp surface is already most of the way to dark.
   const dk = 1 - (1 - s.dark) * Math.pow(wet, 0.7);
   _c.copy(s.color).multiplyScalar(dk);

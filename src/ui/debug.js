@@ -116,7 +116,7 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
   ]);
 
   // Weather presets: clear / overcast / dense fog / light rain / heavy rain.
-  function preset(label, cloud, fog, river, vis = 1, wind = null, rain = 0, wetness = null, snowfall = 0, snowDepth = 0, season = null, ice = 0) {    const b = document.createElement('button');
+  function preset(label, cloud, fog, river, vis = 1, wind = null, rain = 0, wetness = null, snowfall = 0, snowDepth = 0, season = null, ice = 0, temp = null) {    const b = document.createElement('button');
     b.textContent = label;
     b.style.cssText = 'margin:2px 4px 0 0; padding:1px 6px; font-size:10px; cursor:pointer;';
     b.addEventListener('click', () => {
@@ -158,6 +158,12 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
         const sel = document.getElementById('db-sel-season');
         if (sel) sel.value = season;
       }
+      if (temp !== null) {
+        manual.add('temperature');
+        state.temperature = temp;
+        inputs.temperature.input.value = temp;
+        inputs.temperature.valEl.textContent = temp;
+      }
       inputs.cloudCover.autoBtn.textContent = 'Auto';
       inputs.fogDensity.autoBtn.textContent = 'Auto';
       inputs.riverLevel.autoBtn.textContent = 'Auto';
@@ -172,6 +178,8 @@ export function createDebug({ state, renderer }) {  const debug = location.searc
   preset('Heavy rain', 1, 0, 0, 0.2, 0.5, 1, 1);
   preset('Storm', 1, 0.3, 0, 0.2, 0.8, 1, 1);
   preset('Winter snow', 1, 0.3, 0, 0.3, 0.3, 0, 0.8, 1, 0.9, 'winter', 1);
+  preset('Hard freeze', 0.3, 0, 0, 0.8, 0.1, 0, 0, 0, 0.5, 'winter', 1, -8);
+  preset('Thaw', 0.5, 0, 0, 1, null, 0, 0.8, 0, 0.4, null, 0.3, 4);
   preset('Autumn', 0.5, 0.2, 0, 0.8, 0.2, 0, 0, 0, 0, 'autumn');
 
   // Lightning button: fire one strike by forcing STATE.lightning and

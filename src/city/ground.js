@@ -21,6 +21,7 @@
 
 import * as THREE from 'three';
 import { CITY, COLOUR } from '../config.js';
+import { createTerrain } from './terrain.js';
 
 // ---- helpers ---------------------------------------------------------------
 
@@ -525,9 +526,11 @@ function makeFoamCanvas() {
 // ---- build -----------------------------------------------------------------
 
 export function createGround() {
+  console.log('plain', CITY.plain, 'halfCity', CITY.halfCity);
   const g = new THREE.Group();
 
-  const riverW = CITY.plain * 2;                // x = -plain .. +plain
+  const PLAIN = Math.min(CITY.plain, 520); // flat ground half-size; hills start here
+  const riverW = PLAIN * 2;
   const riverD = CITY.riverZ1 - CITY.riverZ0;    // z = blockCentre(4) +/- blockHalf
 
   // Exactly two ground boxes, top face y = -0.1, bottom y = -6.5.
@@ -583,15 +586,36 @@ export function createGround() {
   };
 
   // North: x -plain..plain, z -plain..riverZ0
-  const northD = CITY.riverZ0 + CITY.plain;
-  const northZ = (-CITY.plain + CITY.riverZ0) / 2;
+  const northD = CITY.riverZ0 + PLAIN;
+  const northZ = (-PLAIN + CITY.riverZ0) / 2;
   addGroundBox(riverW, northD, 0, northZ);
   // South: x -plain..plain, z riverZ1..plain
-  const southD = CITY.plain - CITY.riverZ1;
-  const southZ = (CITY.riverZ1 + CITY.plain) / 2;
+  const southD = PLAIN - CITY.riverZ1;
+  const southZ = (CITY.riverZ1 + PLAIN) / 2;
   addGroundBox(riverW, southD, 0, southZ);
 
-  // ---- river
+
+
+  // terrain ring around the plain (reuses the ground texture + macro variation)
+  const terrainMat = groundTopMat(GROUND_TILE, GROUND_TILE);
+  terrainMat.vertexColors = true;
+  terrainMat.bumpMap = null;
+  terrainMat.customProgramCacheKey = () => 'ground-macro-v2-terrain';
+  g.add(createTerrain({
+    plain: PLAIN,
+    groundTop,
+    riverZ0: CITY.riverZ0,
+    riverZ1: CITY.riverZ1,
+    bedY: CITY.bedY,
+    material: terrainMat,
+    damMaterial: soilSide,
+    extent: 2200,
+    amplitude: 60,
+    rampDistance: 200,
+    rings: 30,
+  }));
+
+   // ---- river
   const riverZ = (CITY.riverZ0 + CITY.riverZ1) / 2;
 
   // River bed at y = bedY.
@@ -680,7 +704,7 @@ export function createGround() {
     waterMat.roughness = WATER_ROUGH + (ICE_ROUGH - WATER_ROUGH) * iceAmount;
     waterMat.opacity = 0.86 + 0.12 * iceAmount;
     // Translucent ice sheet fades in with ice; snow settles on it too.
-    ice.visible = iceAmount > 0.01;
+    ice.visible = iceAmount > 0.05;
     iceMat.opacity = iceAmount * 0.82;
     ice.position.y = riverSmoothed + 0.05;
     // Flow slows to a stop as the river freezes.

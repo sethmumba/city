@@ -112,7 +112,7 @@ function enableShadows(group, { cast, receive }) {
 
 const ground = createGround();
 enableShadows(ground, { cast: false, receive: true });
-scene.add(ground);
+ground.traverse((o) => { if (o.userData.noShadow) o.receiveShadow = false; });scene.add(ground);
 
 const roads = createRoads();
 enableShadows(roads, { cast: false, receive: true });
@@ -285,6 +285,9 @@ handleResize(camera, renderer);
 const signalGetter = (i, axis) => signals.getSignal(i, axis);
 const MAX_DT = 0.1;
 let last = performance.now();
+// Ice only changes slowly; skip the material updates below a 0.005 step.
+let lastIce = -1;
+const iceChanged = () => Math.abs(STATE.ice - lastIce) >= 0.005 || lastIce < 0;
 setupBackground({
   step: (d) => {
     advance(d);
@@ -316,8 +319,11 @@ function animate() {
   refreshShadows();                        // re-render the shadow map only when it moved
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
-  if (ground.userData.setIce) ground.userData.setIce(STATE.ice);
-  if (parks.userData.setIce) parks.userData.setIce(STATE.ice);
+  if (iceChanged()) {
+    lastIce = STATE.ice;
+    if (ground.userData.setIce) ground.userData.setIce(STATE.ice);
+    if (parks.userData.setIce) parks.userData.setIce(STATE.ice);
+  }
   if (trees.userData.update) trees.userData.update(MOTION.elapsed);
   if (parks.userData.update) parks.userData.update(MOTION.elapsed);
   updateClouds();

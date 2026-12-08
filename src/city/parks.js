@@ -1002,7 +1002,7 @@ export function createParks() {
     waterMat.color.copy(POND_BASE).lerp(POND_ICE, k * 0.9);
     waterMat.roughness = POND_ROUGH + (0.35 - POND_ROUGH) * k;
     iceMat.opacity = k * 0.82;
-    for (const m of pondIce) m.visible = k > 0.01;
+    for (const m of pondIce) m.visible = k > 0.05;
     pondFlow = 1 - 0.95 * k;
   };
   group.userData.iceMat = iceMat;
