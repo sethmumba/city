@@ -19,6 +19,7 @@ import { createParks } from './city/parks.js';
 import { createShops } from './city/shops.js';
 import { createMarketStalls } from './city/marketStalls.js';
 import { createPeople } from './agents/people.js';
+import { createCustomers } from './agents/customers.js';
 import { updateWeather } from './weather/weather.js';
 import { nightFactors } from './lighting/night.js';
 import { buildGraph } from './traffic/graph.js';
@@ -179,6 +180,10 @@ initSnowCover({ ground, roads, buildings, trees, parks, streetlights, cars, park
 const people = createPeople({ signals });
 scene.add(people);
 
+// ---- Customers and vendors (step 3): shop doors and market stalls ----
+const customers = createCustomers({ shops, stalls });
+scene.add(customers);
+
 // Fog colour matches the horizon colour at every hour; set initially for noon.
 scene.fog = new THREE.Fog(COLOUR.fog, 1200, 2400);
 
@@ -201,7 +206,7 @@ const debug = createDebug({ state: STATE, renderer });
 if (debug) {
   document.body.appendChild(debug.panel);
   // ?debug also exposes the world handles for automated checks (tools/check.cjs).
-  window.__city = { STATE, SIM, MOTION, DELTA, cars, parkedCars, people, signals, renderer, graph, scene, camera, controls, cameraGuard, idleCamera, autoCamera, buildings, updatePanel };
+  window.__city = { STATE, SIM, MOTION, DELTA, cars, parkedCars, people, customers, stalls, shops, signals, renderer, graph, scene, camera, controls, cameraGuard, idleCamera, autoCamera, buildings, updatePanel };
 }
 
 document.body.appendChild(renderer.domElement);
@@ -308,6 +313,7 @@ function animate() {
   if (cars.userData.update) cars.userData.update(DELTA.motion);
   if (parkedCars.userData.update) parkedCars.userData.update();
   if (people.userData.update) people.userData.update(DELTA.motion);
+  if (customers.userData.update) customers.userData.update(DELTA.motion);
   renderer.render(scene, camera);
 }
 

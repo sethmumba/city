@@ -339,5 +339,14 @@ export function createShops() {
   group.userData.setOpen(1, 0);
 
   console.log('[shops] placed:', placed, '| draw calls:', group.children.length, '| inLane (should be 0):', inLane);
+  // Door positions for agents/customers.js (step 3): world x/z, outward unit direction,
+  // shop type, and the block centre (so customers stay on that block's pavement).
+  group.userData.doors = bodyM.map((m) => {
+    const e = m.elements;
+    const wx = e[0] * DOOR_X + e[12];
+    const wz = e[2] * DOOR_X + e[14];
+    return [wx, wz, e[8], e[10]];
+  });
+  group.userData.doorTypes = bodyM.map((_, k) => k % NAMES.length);
   return group;
 }

@@ -325,5 +325,11 @@ export function createMarketStalls() {
     _p.setFromMatrixPosition(s.base);
     return [_p.x, _p.z, Math.max(W, D) / 2, Y + HB];
   });
+  // Stall positions for agents/customers.js (step 3): [x, z, facingX, facingZ].
+  // Local +Z is the front (the counter side), so rotate +Z by the instance yaw.
+  group.userData.stalls = stalls.map((s) => {
+    const e = s.base.elements;
+    return [e[12], e[14], e[8], e[10], W, D];
+  });
   return group;
 }
