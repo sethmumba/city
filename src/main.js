@@ -83,6 +83,23 @@ lights.sun.shadow.bias = -0.0002;
 lights.sun.shadow.normalBias = 0.5;
 lights.sun.shadow.radius = 3;
 
+// Shadow map refresh control: the map is re-rendered only when the sun/moon moved
+// or the camera focus moved past half a texel. Static buildings reuse last frame.
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;   // draw the shadow map once at start
+const shadowKey = { dir: new THREE.Vector3(1, 0, 0), fx: 0, fz: 0 };
+function refreshShadows() {
+  const sun = lights.sun;
+  const dirMoved = shadowKey.dir.distanceToSquared(sun.position) > 4;
+  const focusMoved = Math.abs(shadowKey.fx - sun.target.position.x) > 2 ||
+    Math.abs(shadowKey.fz - sun.target.position.z) > 2;
+  if (!dirMoved && !focusMoved) return;
+  shadowKey.dir.copy(sun.position);
+  shadowKey.fx = sun.target.position.x;
+  shadowKey.fz = sun.target.position.z;
+  renderer.shadowMap.needsUpdate = true;
+}
+
 // Helper: flag every mesh in a group for shadows.
 function enableShadows(group, { cast, receive }) {
   group.traverse((o) => {
@@ -296,6 +313,7 @@ function animate() {
   controls.update();
   idleCamera.update();          // after controls.update so user input wins
   cameraGuard.update(camera, controls);   // and the guard runs last of all
+  refreshShadows();                        // re-render the shadow map only when it moved
   if (ground.userData.update) ground.userData.update(MOTION.elapsed);
   if (ground.userData.setRiver) ground.userData.setRiver(STATE.riverLevel);
   if (ground.userData.setIce) ground.userData.setIce(STATE.ice);

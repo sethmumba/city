@@ -110,17 +110,17 @@ const armCurve = new THREE.CatmullRomCurve3([
 const LAMP_X = 1.45;
 const LAMP_Y = 6.3;
 
-const housingGeo = new THREE.CylinderGeometry(0.14, 0.09, 0.55, 12)
+const housingGeo = new THREE.CylinderGeometry(0.14, 0.09, 0.55, 8)
   .rotateZ(Math.PI / 2)   // axis along x, wide end toward the arm
   .scale(1, 0.5, 1);      // flatten into a cobra-head oval
 
 const streetlightGeo = mergeGeometries([
-  part(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), POLE_DARK, 0, 0.025, 0),    // flange
-  part(new THREE.CylinderGeometry(0.15, 0.17, 0.45, 12), POLE_DARK, 0, 0.275, 0),  // plinth
-  part(new THREE.CylinderGeometry(0.065, 0.105, 5.5, 12), POLE_COLOUR, 0, 3.25, 0), // tapered pole
+  part(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 8), POLE_DARK, 0, 0.025, 0),     // flange
+  part(new THREE.CylinderGeometry(0.15, 0.17, 0.45, 8), POLE_DARK, 0, 0.275, 0),   // plinth
+  part(new THREE.CylinderGeometry(0.065, 0.105, 5.5, 8), POLE_COLOUR, 0, 3.25, 0),  // tapered pole
   part(new THREE.BoxGeometry(0.14, 0.5, 0.03), DOOR_COLOUR, 0, 1.3, 0.105),        // access door
-  part(new THREE.CylinderGeometry(0.08, 0.08, 0.2, 12), POLE_COLOUR, 0, 5.85, 0),  // collar
-  part(new THREE.TubeGeometry(armCurve, 16, 0.045, 8, false), POLE_COLOUR),        // curved arm
+  part(new THREE.CylinderGeometry(0.08, 0.08, 0.2, 8), POLE_COLOUR, 0, 5.85, 0),   // collar
+  part(new THREE.TubeGeometry(armCurve, 10, 0.045, 6, false), POLE_COLOUR),        // curved arm
   part(housingGeo, HOUSING_COLOUR, LAMP_X, LAMP_Y, 0),                             // housing
 ]);
 const streetlightMat = new THREE.MeshStandardMaterial({
@@ -171,13 +171,13 @@ const glowMat = new THREE.MeshBasicMaterial({
 const DISC_Y = [0.33, 0, -0.33]; // red, amber, green relative to head centre (y = 4)
 const HEAD_Y = 4;
 
-const visorGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.2, 14, 1, true, Math.PI / 2, Math.PI)
+const visorGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.2, 8, 1, true, Math.PI / 2, Math.PI)
   .rotateX(Math.PI / 2); // axis along z, open side down
 
 const trafficLightGeo = mergeGeometries([
-  part(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12), POST_COLOUR, 0, 0.02, 0),   // flange
-  part(new THREE.CylinderGeometry(0.11, 0.12, 0.35, 12), POST_COLOUR, 0, 0.215, 0),  // collar
-  part(new THREE.CylinderGeometry(0.065, 0.085, 3.5, 12), POST_COLOUR, 0, 1.75, 0),  // tapered pole
+  part(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 8), POST_COLOUR, 0, 0.02, 0),   // flange
+  part(new THREE.CylinderGeometry(0.11, 0.12, 0.35, 8), POST_COLOUR, 0, 0.215, 0),  // collar
+  part(new THREE.CylinderGeometry(0.065, 0.085, 3.5, 8), POST_COLOUR, 0, 1.75, 0),  // tapered pole
   part(new THREE.BoxGeometry(0.35, 1.0, 0.3), HEAD_COLOUR, 0, HEAD_Y, 0),            // head
   part(new THREE.BoxGeometry(0.38, 0.04, 0.33), HEAD_COLOUR, 0, HEAD_Y + 0.52, 0),   // top lip
   part(new THREE.BoxGeometry(0.55, 1.25, 0.025), BACKPLATE_COLOUR, 0, HEAD_Y, -0.1625), // backplate
@@ -193,8 +193,8 @@ const trafficLightMat = new THREE.MeshStandardMaterial({
 
 // One lens geometry per signal colour: round disc plus a flattened dome (face at z = 0.15).
 const lensGeo = (dy) => mergeGeometries([
-  new THREE.CylinderGeometry(0.105, 0.105, 0.03, 20).rotateX(Math.PI / 2),
-  new THREE.SphereGeometry(0.105, 20, 4, 0, Math.PI * 2, 0, Math.PI / 2)
+  new THREE.CylinderGeometry(0.105, 0.105, 0.03, 12).rotateX(Math.PI / 2),
+  new THREE.SphereGeometry(0.105, 12, 3, 0, Math.PI * 2, 0, Math.PI / 2)
     .rotateX(Math.PI / 2)
     .scale(1, 1, 0.35)
     .translate(0, 0, 0.015),

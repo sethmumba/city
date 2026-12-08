@@ -233,7 +233,7 @@ export function createPeople({ signals = null } = {}) {
       if (!geo) return null;
       addInstanceColourAttrs(geo, cap);
       const im = new THREE.InstancedMesh(geo, material, cap);
-      im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.count = 0;
+      im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.count = 0;
       group.add(im);
       return im;
     };
@@ -383,7 +383,7 @@ export function createPeople({ signals = null } = {}) {
     const geo = seatedGeometry(parts, dims);
     addInstanceColourAttrs(geo, list.length);
     const im = new THREE.InstancedMesh(geo, material, list.length);
-    im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true;
+    im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true;
     const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vector3(), ss = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     for (let k = 0; k < list.length; k++) {
       const s = list[k];

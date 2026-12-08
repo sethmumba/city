@@ -335,7 +335,7 @@ function makeBarkTexture() {
 // ---------------------------------------------------------------- organic geometry
 // Faceted lumpy sphere (rocks) with a mossy top.
 function rockGeometry(seed) {
-  let g = new THREE.IcosahedronGeometry(1, 3);
+  let g = new THREE.IcosahedronGeometry(1, 2);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g);
@@ -638,7 +638,7 @@ export function createParks() {
   const rockGeo = rockGeometry(3.3);
   const flowerGeo = flowerGeometry();
   const stemGeo = new THREE.CylinderGeometry(0.008, 0.012, 1, 4).translate(0, 0.5, 0);
-  const bedGeo = new THREE.SphereGeometry(1, 24, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  const bedGeo = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2);
   const tuftGeo = bladeClump({ blades: 8, height: 0.34, spread: 0.12, width: 0.017, lean: 0.16,
     dark: new THREE.Color(0x35541f), light: new THREE.Color(0xa6c95c), seed: 31 });
   // reed height is ~1 here and gets scaled per instance
@@ -648,7 +648,7 @@ export function createParks() {
     part(new THREE.CylinderGeometry(0.008, 0.012, 1.05, 4), 0x6f7a3a, 0, 0.52, 0),
     part(new THREE.CapsuleGeometry(0.035, 0.13, 3, 8), 0x5a3a22, 0, 0.98, 0),
   ]);
-  const padGeo = part(new THREE.CircleGeometry(0.35, 20, 0.25, Math.PI * 2 - 0.5), 0x3f7a3a, 0, 0, 0, -Math.PI / 2);
+  const padGeo = part(new THREE.CircleGeometry(0.35, 8, 0.25, Math.PI * 2 - 0.5), 0x3f7a3a, 0, 0, 0, -Math.PI / 2);
   const waterGeo = (() => {
     const g = new THREE.RingGeometry(0.001, 1, 64, 10);
     g.rotateX(-Math.PI / 2);
@@ -693,7 +693,7 @@ export function createParks() {
 
   for (const { cx, cz } of centres) {
     // ---- grass: subdivided, mottled
-    const gg = new THREE.PlaneGeometry(half * 2, half * 2, 96, 96);
+    const gg = new THREE.PlaneGeometry(half * 2, half * 2, 32, 32);
     gg.rotateX(-Math.PI / 2);
     gg.translate(cx, GRASS_Y, cz);
     {

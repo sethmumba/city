@@ -21,6 +21,7 @@ const _v = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _tmpColour = new THREE.Color();
+let driftX = 0, driftZ = 0;
 
 function mulberry32(a) {
   return function () {
@@ -128,7 +129,10 @@ function layerOpacity(cover) {
   return 0.18 + 0.62 * cover;
 }
 
-// Drift the puffs with the wind and wrap them around the layer bounds.
+// Drift the puffs with the wind by moving the whole layer (one offset) and wrapping
+// the drift variable, not every instance matrix. The layer is 3.6 km wide, so a
+// group offset of a few hundred metres is invisible as a whole-layer slide and costs
+// one object update per frame instead of 144 decompose/compose pairs.
 export function updateClouds() {
   if (!mesh) return;
   const cover = STATE.cloudCover;
@@ -136,27 +140,15 @@ export function updateClouds() {
   material.color.copy(cloudColour(_tmpColour));
 
   const speed = STATE.windSpeed * WIND_SCALE;
-  const dt = DELTA.motion;
-  const dx = Math.sin(STATE.windDirection) * speed * dt;
-  const dz = -Math.cos(STATE.windDirection) * speed * dt;
   const half = RADIUS - BASE_SIZE;
   const wrap = 2 * half;
+  driftX += Math.sin(STATE.windDirection) * speed * DELTA.motion;
+  driftZ -= Math.cos(STATE.windDirection) * speed * DELTA.motion;
+  if (driftX > half) driftX -= wrap; else if (driftX < -half) driftX += wrap;
+  if (driftZ > half) driftZ -= wrap; else if (driftZ < -half) driftZ += wrap;
+  mesh.position.set(driftX, 0, driftZ);
 
-    const count = COUNT;
   mesh.count = Math.min(COUNT, Math.round(COUNT * Math.min(1, cover * 1.25)));
-  for (let i = 0; i < count; i++) {
-    mesh.getMatrixAt(i, _m);
-    _m.decompose(_v, _q, _s);
-    _v.x += dx;
-    _v.z += dz;
-    if (_v.x > half) _v.x -= wrap;
-    else if (_v.x < -half) _v.x += wrap;
-    if (_v.z > half) _v.z -= wrap;
-    else if (_v.z < -half) _v.z += wrap;
-    _m.compose(_v, _q, _s);
-    mesh.setMatrixAt(i, _m);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
 }
 
 // Scale sun / hemisphere light and soften shadows as cloud cover rises.

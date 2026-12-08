@@ -80,8 +80,10 @@ function aimLight(light, dir, camera) {
   let half = CITY_HALF;
   _focus.set(0, 0, 0);
   if (camera) {
+    // 2048 map over 320 m = 0.16 m per texel; smaller than before, so the shadow
+    // pass draws far fewer distant buildings each frame.
     const h = camera.position.y;
-    half = h < 60 ? 160 : h < 160 ? 280 : CITY_HALF;
+    half = h < 60 ? 150 : h < 160 ? 240 : CITY_HALF;
     _focus.set(camera.position.x, 0, camera.position.z);
   }
 

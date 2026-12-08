@@ -58,7 +58,7 @@ export function buildCustomerRig(variantIndex, cap, material) {
     if (!geo) return null;
     addColourAttrs(geo, n);
     const im = new THREE.InstancedMesh(geo, material, n);
-    im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.count = 0;
+    im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.count = 0;
     return im;
   };
   return {

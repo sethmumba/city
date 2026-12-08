@@ -45,7 +45,7 @@ export function createParkedCars() {
     const lm = new THREE.InstancedMesh(taillightGeo(t), tailMat, MAX_PARKED);
     im.count = 0; lm.count = 0;
     im.frustumCulled = false; lm.frustumCulled = false;
-    im.castShadow = true; im.receiveShadow = true;
+    im.castShadow = false; im.receiveShadow = true;
     lm.castShadow = false; lm.receiveShadow = false; lm.visible = false;
     group.add(im); group.add(lm);
     bodies[t] = { im, lm, n: 0, lit: 0, size: sizeOf(t) };

@@ -276,29 +276,21 @@ export function createEmergencyMaterial() {
   return m;
 }
 
-// ---------------------------------------------------------------- shared detail builders
+// Shared detail builders
 // Four wheels: tyre, silver rim, dark spoke face, spokes, hub, and a black arch half-disc behind.
+// Detail is folded into the tyre and rim (fewer triangles); the look holds at 20+ m.
 function wheelParts(w, l, r, wd, xo) {
   const out = [];
-  const tyre = new THREE.CylinderGeometry(r, r, wd, 14).rotateZ(Math.PI / 2);
+  const tyre = new THREE.CylinderGeometry(r, r, wd, 10).rotateZ(Math.PI / 2);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const x = sx * (w / 2 - xo), z = sz * 0.3 * l;
       const xo2 = x + sx * wd / 2;                       // outer face
       const face = (rad, seg, dx) => new THREE.CircleGeometry(rad, seg).rotateY(sx * Math.PI / 2).translate(xo2 + sx * dx, r, z);
       out.push(part(tyre, TYRE, 0, x, r, z, 0.95, 0));
-      out.push(part(face(r * 0.70, 12, 0.002), RIM, 0, 0, 0, 0, 0.25, 0.9));
-      out.push(part(face(r * 0.60, 12, 0.004), RIM_DARK, 0, 0, 0, 0, 0.5, 0.3));
-      for (let k = 0; k < 5; k++) {
-        const sp = new THREE.PlaneGeometry(r * 0.11, r * 0.52);
-        sp.translate(0, r * 0.32, 0);
-        sp.rotateY(sx * Math.PI / 2);
-        sp.rotateX((k / 5) * Math.PI * 2);
-        sp.translate(xo2 + sx * 0.007, r, z);
-        out.push(part(sp, RIM, 0, 0, 0, 0, 0.25, 0.9));
-      }
-      out.push(part(face(r * 0.17, 8, 0.009), RIM, 0, 0, 0, 0, 0.25, 0.9));
-      const arch = new THREE.CircleGeometry(r * 1.20, 14, 0, Math.PI).rotateY(sx * Math.PI / 2);
+      out.push(part(face(r * 0.70, 8, 0.002), RIM, 0, 0, 0, 0, 0.25, 0.9));
+      out.push(part(face(r * 0.17, 6, 0.009), RIM_DARK, 0, 0, 0, 0, 0.5, 0.3));
+      const arch = new THREE.CircleGeometry(r * 1.20, 10, 0, Math.PI).rotateY(sx * Math.PI / 2);
       out.push(part(arch, ARCH, 0, sx * (w / 2 + 0.003), r, z, 0.9, 0));
     }
   }
